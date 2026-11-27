@@ -65,11 +65,22 @@ export const rowSettled = (columns: readonly Column[], row: RowDraft, key: strin
   return written.every((cell) => row[cell] === after[cell]) ? row : { ...row, ...Object.fromEntries(written.map((cell) => [cell, after[cell] ?? ""] as const)) }
 }
 
-/** A row as it is added to a table: each cell that has one holding its column's initial value. */
-export const newRow = (columns: readonly Column[]): RowDraft => Object.fromEntries(columns.flatMap((column) => (column.initial === undefined ? [] : [[column.key, column.initial] as const])))
+/**
+ * A row as it is added to a table: each cell that has one holding its
+ * column's initial value, and each cell an initial value fills holding
+ * what that value writes there.
+ */
+export const newRow = (columns: readonly Column[]): RowDraft => {
+  const initial = Object.fromEntries(columns.flatMap((column) => (column.initial === undefined ? [] : [[column.key, column.initial] as const])))
+  const written = columns.flatMap((column) => Object.entries(column.initial === undefined ? {} : (column.fills?.[column.initial] ?? {})))
+  return { ...Object.fromEntries(written), ...initial }
+}
 
-/** Whether a row holds no more than it was added with: nothing typed, or only what its columns start with. */
-const untouched = (columns: readonly Column[], row: RowDraft): boolean => columns.every((column) => (row[column.key] ?? "").trim() === (column.initial ?? ""))
+/** Whether a row holds no more than it was added with: nothing typed, or only what it starts with. */
+const untouched = (columns: readonly Column[], row: RowDraft): boolean => {
+  const added = newRow(columns)
+  return columns.every((column) => (row[column.key] ?? "").trim() === (added[column.key] ?? ""))
+}
 
 /** What was typed for a number as it is sent: a number, or the words of its ticked box for a thing with no bound. */
 const sentNumber = (kind: Extract<Field["kind"], { readonly type: "number" }>, text: string): number | string => (text === kind.unbounded ? text : Number(text))

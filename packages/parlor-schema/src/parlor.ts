@@ -1,6 +1,6 @@
 import { Err, isForbidden, looksLikePlaceholder, Ok, type Attributes, type AttributeValue, type Field, type Problem, type Result, type Row, type SurveySchema } from "open-location-survey-kit"
 
-import { CORNER_BREAKS, CORNERS, wordsByCorner } from "./corners"
+import { CORNER_BREAKS, CORNERS, cornerCalled, wordsByCorner } from "./corners"
 import { PREFECTURES } from "./prefectures"
 
 /** Words a parlor's name is made of that happen to hold a forbidden one: パチンコ holds what it holds. */
@@ -260,17 +260,34 @@ const TIERS: Field = {
 }
 
 /**
- * What a broker usually pays for a prize by the name parlors most often
- * give it, written in once the name has stood still, there to be typed
- * over where the broker pays otherwise. A prize named otherwise writes
- * nothing.
+ * What a broker usually pays for each of the prizes a report chooses from,
+ * written in as the prize is chosen, there to be typed over where the
+ * broker pays otherwise.
  */
 const PRIZE_YEN = {
-  極小: { yen: "100" },
-  小: { yen: "500" },
-  中: { yen: "1000" },
   大: { yen: "5000" },
+  中: { yen: "1000" },
+  小: { yen: "500" },
+  極小: { yen: "100" },
 } as const satisfies Readonly<Record<string, Readonly<Record<string, string>>>>
+
+/** The prizes a report chooses from, by the names parlors most often give them, the largest first. */
+const PRIZE_NAMES = ["大", "中", "小", "極小"] as const satisfies readonly (keyof typeof PRIZE_YEN)[]
+
+/**
+ * What a prize's sum comes to in balls or medals at par — the yen paid over
+ * what one costs at the corner — shown in the empty count of a row that
+ * names a corner and a sum, for a reporter to see what the parlor takes
+ * beside it.
+ */
+const tokensAtPar = (row: Readonly<Record<string, string>>): string | undefined => {
+  const corner = cornerCalled(row["corner"])
+  const yen = Number(row["yen"] ?? "")
+  return corner === undefined || !(yen > 0) ? undefined : String(Math.round(yen / corner.rate))
+}
+
+/** Each prize as the form shows it: with what a broker usually pays for it. */
+const PRIZE_SHOWN = Object.fromEntries(PRIZE_NAMES.map((name) => [name, `${name}(${PRIZE_YEN[name].yen})`] as const))
 
 /**
  * A parlor's special prizes as a report states them, a prize of a corner a
@@ -280,15 +297,15 @@ const PRIZE_YEN = {
 export const PRIZES: Field = {
   key: "prizes",
   label: "特殊景品",
-  hint: "景品の種類ごとに 1 行。景品の名前を入れると、交換所で受け取る額がふつうの額で入ります。違うときだけ直してください。確かめずにそのまま公開の記録に載ります",
+  hint: "景品の種類ごとに 1 行。景品を選ぶと、交換所で受け取る額がふつうの額で入ります。違うときだけ直してください。確かめずにそのまま公開の記録に載ります",
   kind: {
     type: "rows",
     maxCount: 24,
     add: "交換率を追加",
     columns: [
-      { key: "name", label: "景品の名前", kind: { type: "text", maxLength: 10 }, required: true, placeholder: "小、中、大、極小 など", fills: PRIZE_YEN },
       { key: "corner", label: "コーナー", kind: { type: "choice", options: CORNER_OPTIONS, breaks: CORNER_BREAKS }, required: true },
-      { key: "tokens", label: "必要な交換数", kind: { type: "number", min: 1, max: MOST_TOKENS }, required: false, labelBy: { column: "corner", labels: wordsByCorner({ pachinko: "必要な玉数", pachislot: "必要なメダル数" }) } },
+      { key: "tokens", label: "必要な交換数", kind: { type: "number", min: 1, max: MOST_TOKENS }, required: false, labelBy: { column: "corner", labels: wordsByCorner({ pachinko: "必要な玉数", pachislot: "必要なメダル数" }) }, placeholderBy: tokensAtPar },
+      { key: "name", label: "景品の名前", kind: { type: "choice", options: PRIZE_NAMES, shown: PRIZE_SHOWN }, required: true, initial: "大", fills: PRIZE_YEN },
       { key: "yen", label: "交換所で受け取った額", kind: { type: "number", min: 1, max: MOST_YEN, unit: "円" }, required: false },
     ],
   },

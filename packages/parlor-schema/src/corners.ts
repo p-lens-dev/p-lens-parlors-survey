@@ -10,6 +10,8 @@ export interface Corner {
   readonly game: "pachinko" | "pachislot"
   /** The rate as the published lists write it: `4円`, `0.5円`. */
   readonly tier: string
+  /** What one ball or medal costs, in yen: 4 at `4円`. */
+  readonly rate: number
   /** What ¥1,000 usually rents there, in balls or medals (`RENTED_FOR`). A corner that rents otherwise says so in its own report. */
   readonly rental: number
 }
@@ -26,6 +28,7 @@ const cornerOf = (game: Corner["game"], rate: number, rental = RENTED_FOR[game] 
   label: `${String(rate)}円${game === "pachinko" ? "パチンコ" : "スロット"}`,
   game,
   tier: `${String(rate)}円`,
+  rate,
   rental,
 })
 

@@ -2,7 +2,7 @@ import { createEffect, createSignal, For, Index, Match, on, Show, Switch, type J
 
 import type { Source } from "../core/observation"
 import { problemText } from "../core/problem-text"
-import { columnLabel, type Column, type Problem, type Field } from "../core/schema"
+import { columnLabel, columnPlaceholder, type Column, type Problem, type Field } from "../core/schema"
 import type { SurveyConfig } from "./config"
 import { Button, Check, CloseButton, FieldBox, FieldGroup, inputClass, TextInput } from "./controls"
 import { OfferedInput } from "./OfferedInput"
@@ -38,7 +38,7 @@ const FieldInput = (props: {
                   <Show when={kind().breaks?.includes(at())}>
                     <option disabled>{OPTION_BREAK}</option>
                   </Show>
-                  <option value={option}>{option}</option>
+                  <option value={option}>{kind().shown?.[option] ?? option}</option>
                 </>
               )}
             </For>
@@ -107,7 +107,7 @@ const Cell = (props: { readonly column: Column; readonly row: RowDraft; readonly
   return (
     <div class={isUnbounded(props.column.kind) ? "col-span-2" : ""}>
       <LabelledInput kind={props.column.kind} label={cellLabel(props.column, props.row)}>
-        <FieldInput field={{ ...props.column, label: cellLabel(props.column, props.row), amendable: false }} value={props.row[props.column.key] ?? ""} placeholder={props.column.placeholder} onChange={(value) => props.onChange(typeof value === "string" ? value : "")} />
+        <FieldInput field={{ ...props.column, label: cellLabel(props.column, props.row), amendable: false }} value={props.row[props.column.key] ?? ""} placeholder={columnPlaceholder(props.column, props.row)} onChange={(value) => props.onChange(typeof value === "string" ? value : "")} />
       </LabelledInput>
     </div>
   )

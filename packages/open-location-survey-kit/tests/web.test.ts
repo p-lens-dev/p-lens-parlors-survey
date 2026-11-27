@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 
 import type { ListedSubject } from "../src/core/listed"
 import { readEnvelope } from "../src/core/observation"
-import { columnLabel, type Column, type Field } from "../src/core/schema"
+import { columnLabel, columnPlaceholder, type Column, type Field } from "../src/core/schema"
 import { dayAfter, draftFor, envelopeOf, listedValue, localDay, needsPosition, newRow, rowAfter, rowSettled } from "../src/web/draft"
 import { copyrightIn, repositoryPage } from "../src/vite/credits"
 import { clampSize } from "../src/web/frame/resize"
@@ -126,6 +126,35 @@ describe("drafts", () => {
     const filled = { ...draft, values: { ...draft.values, sizes: [newRow(columns), { size: "小", count: "2" }, { size: "大" }] } }
     const read = readEnvelope(envelopeOf(schema, filled, CONTRIBUTOR, undefined), { ...JUDGING, schema })
     expect(read.ok ? read.value.submission.observation : undefined).toEqual({ kind: "amend", subject: { id: "node/1", name: "梅田駅" }, attributes: { sizes: [{ size: "小", count: 2 }, { size: "大" }] } })
+  })
+
+  test("a cell shows the placeholder its row calls for, or the column's own", () => {
+    const price: Column = { key: "price", label: "値段", kind: { type: "number" }, required: false, placeholder: "円", placeholderBy: (row) => (row["size"] === "大" ? "500" : undefined) }
+    expect([columnPlaceholder(price, { size: "大" }), columnPlaceholder(price, { size: "小" })]).toEqual(["500", "円"])
+  })
+
+  test("a row added holds what its initial choice fills, and one holding nothing else is not sent", () => {
+    const sizes: Field = {
+      key: "sizes",
+      label: "大きさ",
+      kind: {
+        type: "rows",
+        maxCount: 3,
+        columns: [
+          { key: "size", label: "大きさ", kind: { type: "choice", options: ["大", "小"], shown: { 大: "大(500)", 小: "小(300)" } }, required: true, initial: "大", fills: { 大: { price: "500" }, 小: { price: "300" } } },
+          { key: "price", label: "値段", kind: { type: "number" }, required: false },
+        ],
+      },
+      required: false,
+      amendable: true,
+    }
+    const schema = { ...aedSchema, fields: [...aedSchema.fields, sizes] }
+    const columns = sizes.kind.type === "rows" ? sizes.kind.columns : []
+    expect(newRow(columns)).toEqual({ size: "大", price: "500" })
+    const draft = { ...draftFor(schema, "amend", subject("node/1", "梅田駅", { access: "24時間" }), "2026-10-04"), cc0: true, notCopied: true }
+    const filled = { ...draft, values: { ...draft.values, sizes: [newRow(columns), { size: "大", price: "450" }] } }
+    const read = readEnvelope(envelopeOf(schema, filled, CONTRIBUTOR, undefined), { ...JUDGING, schema })
+    expect(read.ok ? read.value.submission.observation : undefined).toEqual({ kind: "amend", subject: { id: "node/1", name: "梅田駅" }, attributes: { sizes: [{ size: "大", price: 450 }] } })
   })
 
   test("a choice writes the usual value into the cells it fills, never over what was typed, and takes it back when nothing is chosen", () => {

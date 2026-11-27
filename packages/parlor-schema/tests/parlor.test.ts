@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { columnLabel, readAttributes, type Column } from "open-location-survey-kit"
+import { columnLabel, columnPlaceholder, readAttributes, type Column } from "open-location-survey-kit"
 
 import type { Submission, SurveyRecord } from "open-location-survey-kit"
 
@@ -114,22 +114,31 @@ describe("parlorSchema", () => {
     expect(kind.columns.find((column) => column.key === "share")?.tucked).toBe("share")
   })
 
-  test("starts a prize empty, a sum being only what a reporter received, and writes in what a broker usually pays for 極小, 小, 中 and 大 once it is named", () => {
-    const [name, , , yen] = (parlorSchema.fields.find((field) => field.key === "prizes")?.kind as { readonly columns: readonly Column[] }).columns
-    expect([name?.initial, yen?.key, yen?.initial]).toEqual([undefined, "yen", undefined])
-    expect(name?.fills).toEqual({ 極小: { yen: "100" }, 小: { yen: "500" }, 中: { yen: "1000" }, 大: { yen: "5000" } })
+  test("chooses a prize from 大, 中, 小 and 極小, shown with what a broker usually pays for each, starting at 大, and writes that sum in as it is chosen", () => {
+    const [corner, tokens, name, yen] = (parlorSchema.fields.find((field) => field.key === "prizes")?.kind as { readonly columns: readonly Column[] }).columns
+    expect(name?.kind).toEqual({ type: "choice", options: ["大", "中", "小", "極小"], shown: { 大: "大(5000)", 中: "中(1000)", 小: "小(500)", 極小: "極小(100)" } })
+    expect([corner?.key, tokens?.key]).toEqual(["corner", "tokens"])
+    expect([name?.initial, yen?.key, yen?.initial]).toEqual(["大", "yen", undefined])
+    expect(name?.fills).toEqual({ 大: { yen: "5000" }, 中: { yen: "1000" }, 小: { yen: "500" }, 極小: { yen: "100" } })
+    expect(reasons({ prizes: [{ name: "大景品", corner: "4円パチンコ", yen: 5000 }] }, "amend")).toEqual(["prizes:invalid-row"])
+  })
+
+  test("shows in a prize's empty count what its sum comes to at par at its corner, and nothing until both are given", () => {
+    const tokens = (parlorSchema.fields.find((field) => field.key === "prizes")?.kind as { readonly columns: readonly Column[] }).columns.find((column) => column.key === "tokens")
+    const shown = (row: Readonly<Record<string, string>>): string | undefined => (tokens === undefined ? undefined : columnPlaceholder(tokens, row))
+    expect([shown({ corner: "4円パチンコ", yen: "5000" }), shown({ corner: "20円スロット", yen: "1000" }), shown({ corner: "6円スロット", yen: "500" }), shown({ corner: "4円パチンコ" }), shown({ yen: "5000" })]).toEqual(["1250", "50", "83", undefined, undefined])
   })
 
   test("takes a parlor's special prizes a prize of a corner a row: what the parlor takes for each, and what the broker paid, either alone", () => {
     const prizes = [
-      { name: "大景品", corner: "4円パチンコ", tokens: 1400, yen: 5000 },
-      { name: "小景品", corner: "4円パチンコ", tokens: 140 },
-      { name: "小景品", corner: "20円スロット", yen: 500 },
+      { name: "大", corner: "4円パチンコ", tokens: 1400, yen: 5000 },
+      { name: "小", corner: "4円パチンコ", tokens: 140 },
+      { name: "小", corner: "20円スロット", yen: 500 },
     ]
     expect(readAttributes(parlorSchema, { prizes }, "amend")).toEqual({ ok: true, value: { prizes } })
-    expect(reasons({ prizes: [{ name: "大景品", corner: "4円パチンコ" }] }, "amend")).toEqual(["prizes:prize-says-nothing"])
-    expect(reasons({ prizes: [{ name: "大景品", corner: "4円パチンコ", tokens: 1400.5 }] }, "amend")).toEqual(["prizes:not-whole"])
-    expect(reasons({ prizes: [{ name: "大景品", corner: "4円パチンコ", tokens: 1400 }, { name: "大景品", corner: "4円パチンコ", yen: 5000 }] }, "amend")).toEqual(["prizes:repeated-prize"])
+    expect(reasons({ prizes: [{ name: "大", corner: "4円パチンコ" }] }, "amend")).toEqual(["prizes:prize-says-nothing"])
+    expect(reasons({ prizes: [{ name: "大", corner: "4円パチンコ", tokens: 1400.5 }] }, "amend")).toEqual(["prizes:not-whole"])
+    expect(reasons({ prizes: [{ name: "大", corner: "4円パチンコ", tokens: 1400 }, { name: "大", corner: "4円パチンコ", yen: 5000 }] }, "amend")).toEqual(["prizes:repeated-prize"])
   })
 
   test("takes a report of a day up to half a year ahead: a change posted before it comes", () => {
@@ -142,9 +151,9 @@ const SEEN: Submission["provenance"] = { source: { kind: "on-site" }, observedOn
 const SUBJECT = { id: "osm:way/1", name: "マルハン上小田井駅前店" }
 
 const PRIZES = [
-  { name: "小景品", corner: "4円パチンコ", tokens: 280, yen: 1000 },
-  { name: "大景品", corner: "4円パチンコ", tokens: 1400 },
-  { name: "小景品", corner: "20円スロット", yen: 500 },
+  { name: "小", corner: "4円パチンコ", tokens: 280, yen: 1000 },
+  { name: "大", corner: "4円パチンコ", tokens: 1400 },
+  { name: "小", corner: "20円スロット", yen: 500 },
 ]
 
 const amending = (attributes: Record<string, unknown>): Submission => ({ observation: { kind: "amend", subject: SUBJECT, attributes: attributes as never }, provenance: SEEN })
@@ -155,7 +164,7 @@ describe("a parlor's report divided between the parlor and the broker", () => {
     expect(here?.observation).toEqual({
       kind: "amend",
       subject: SUBJECT,
-      attributes: { reading: "まるはんかみおたいえきまえてん", prizes: [{ name: "小景品", corner: "4円パチンコ", tokens: 280 }, { name: "大景品", corner: "4円パチンコ", tokens: 1400 }] },
+      attributes: { reading: "まるはんかみおたいえきまえてん", prizes: [{ name: "小", corner: "4円パチンコ", tokens: 280 }, { name: "大", corner: "4円パチンコ", tokens: 1400 }] },
     } as never)
     expect(there?.observation).toEqual({ kind: "amend", subject: SUBJECT, attributes: { prizes: [PRIZES[0], PRIZES[2]], broker: "大阪景品センター" } } as never)
   })
@@ -178,7 +187,7 @@ describe("a parlor's report divided between the parlor and the broker", () => {
   test("names a new parlor to the broker by its name, with where it was placed", () => {
     const position = { latitude: 34.7, longitude: 135.5, method: "gps" as const, basemap: undefined }
     const { here, there } = divideReport({ observation: { kind: "add", attributes: { name: "新規店梅田", prizes: [PRIZES[0]] } as never, position }, provenance: SEEN })
-    expect(here?.observation).toEqual({ kind: "add", attributes: { name: "新規店梅田", prizes: [{ name: "小景品", corner: "4円パチンコ", tokens: 280 }] }, position } as never)
+    expect(here?.observation).toEqual({ kind: "add", attributes: { name: "新規店梅田", prizes: [{ name: "小", corner: "4円パチンコ", tokens: 280 }] }, position } as never)
     expect(there?.observation).toEqual({ kind: "add", attributes: { name: "新規店梅田", prizes: [PRIZES[0]] }, position } as never)
   })
 })
@@ -189,8 +198,8 @@ describe("what was seen at a broker, as lines of the observations", () => {
   test("is a line a prize paid for, under the report's id and the observer's pseudonym, its corner as the lists write one, and no broker where none is named", () => {
     const there = divideReport(amending({ prizes: PRIZES })).there as Submission
     expect(observationLines(record(there)).map((line) => JSON.parse(line) as unknown)).toEqual([
-      { parlor: "osm:way/1", observedOn: "2026-10-11", source: "on-site", game: "pachinko", tier: "4円", prize: "小景品", tokens: 280, yen: 1000, submission: "0192f0a0-0000-7000-8000-000000000001", observer: SEEN.contributor },
-      { parlor: "osm:way/1", observedOn: "2026-10-11", source: "on-site", game: "pachislot", tier: "20円", prize: "小景品", yen: 500, submission: "0192f0a0-0000-7000-8000-000000000001", observer: SEEN.contributor },
+      { parlor: "osm:way/1", observedOn: "2026-10-11", source: "on-site", game: "pachinko", tier: "4円", prize: "小", tokens: 280, yen: 1000, submission: "0192f0a0-0000-7000-8000-000000000001", observer: SEEN.contributor },
+      { parlor: "osm:way/1", observedOn: "2026-10-11", source: "on-site", game: "pachislot", tier: "20円", prize: "小", yen: 500, submission: "0192f0a0-0000-7000-8000-000000000001", observer: SEEN.contributor },
     ])
   })
   test("keeps the broker's name where the report gives one", () => {

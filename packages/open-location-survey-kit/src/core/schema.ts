@@ -21,6 +21,8 @@ export interface Column {
   readonly required: boolean
   /** What its empty cell shows in the form: an example of what goes there. */
   readonly placeholder?: string
+  /** What its empty cell shows in one row, by what the row's other cells hold: a placeholder worked out from them. A row it has nothing for shows `placeholder`. */
+  readonly placeholderBy?: (row: Readonly<Record<string, string>>) => string | undefined
   /** What its cell holds in a row just added: what most rows hold, there to be typed over. A row holding nothing but these is not sent. */
   readonly initial?: string
   /**
@@ -42,6 +44,9 @@ export interface Column {
   readonly tucked?: string
 }
 
+/** What a column's empty cell shows in one row: what the row's other cells call for, or its `placeholder`. */
+export const columnPlaceholder = (column: Column, row: Readonly<Record<string, string>>): string | undefined => column.placeholderBy?.(row) ?? column.placeholder
+
 /** A column's label in one row: its other words where the row's other column calls for them. */
 export const columnLabel = (column: Column, row: Readonly<Record<string, unknown>>): string => column.labelBy?.labels[String(row[column.labelBy.column] ?? "")] ?? column.label
 
@@ -60,6 +65,8 @@ export type FieldKind =
       readonly options: readonly string[]
       /** Where the form draws a line among the options, before the option at each of these places: the ones most choose set apart from the rarer. */
       readonly breaks?: readonly number[]
+      /** What the form shows for an option in place of the option itself — a size with its usual price — the option being what is sent and kept. */
+      readonly shown?: Readonly<Record<string, string>>
     }
   | { readonly type: "words"; readonly maxCount: number; readonly maxLength: number }
   | {
