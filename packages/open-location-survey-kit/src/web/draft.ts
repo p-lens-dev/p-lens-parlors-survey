@@ -30,8 +30,8 @@ const asDraftValue = (value: AttributeValue | undefined): DraftValue | undefined
   return Array.isArray(value) ? value.join("、") : String(value)
 }
 
-/** A field's value as the form holds it before anything is typed. */
-export const emptyValue = (field: Field): DraftValue => (field.kind.type === "flag" ? false : field.kind.type === "rows" ? [] : "")
+/** A field's value as the form holds it before anything is typed: a table opens with one row added, for the first to be typed straight in. */
+export const emptyValue = (field: Field): DraftValue => (field.kind.type === "flag" ? false : field.kind.type === "rows" ? [newRow(field.kind.columns)] : "")
 
 /**
  * A row after one of its cells was changed. A choice that fills other

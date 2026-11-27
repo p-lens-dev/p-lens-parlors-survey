@@ -78,7 +78,7 @@ describe("drafts", () => {
     expect(read.ok ? read.value.submission.observation : undefined).toEqual({ kind: "amend", subject: { id: "node/1", name: "梅田駅" }, attributes: { access: "営業時間内" } })
   })
 
-  test("a table's rows are sent as typed, each cell by its column's kind, an empty row and an empty cell saying nothing", () => {
+  test("a table opens with one row, and its rows are sent as typed, each cell by its column's kind, an empty row and an empty cell saying nothing", () => {
     const hours: Field = {
       key: "hours",
       label: "開いている時間",
@@ -88,7 +88,9 @@ describe("drafts", () => {
     }
     const schema = { ...aedSchema, fields: [...aedSchema.fields, hours] }
     const draft = { ...draftFor(schema, "amend", subject("node/1", "梅田駅", { access: "24時間" }), "2026-10-04"), cc0: true, notCopied: true }
-    expect(draft.values["hours"]).toEqual([])
+    expect(draft.values["hours"]).toEqual([{}])
+    const untouched = readEnvelope(envelopeOf(schema, { ...draft, values: { ...draft.values, access: "営業時間内" } }, CONTRIBUTOR, undefined), { ...JUDGING, schema })
+    expect(untouched.ok ? untouched.value.submission.observation : undefined).toEqual({ kind: "amend", subject: { id: "node/1", name: "梅田駅" }, attributes: { access: "営業時間内" } })
     const filled = { ...draft, values: { ...draft.values, hours: [{ day: "平日", until: " 22 " }, {}, { day: "休日", until: "" }] } }
     const read = readEnvelope(envelopeOf(schema, filled, CONTRIBUTOR, undefined), { ...JUDGING, schema })
     expect(read.ok ? read.value.submission.observation : undefined).toEqual({ kind: "amend", subject: { id: "node/1", name: "梅田駅" }, attributes: { hours: [{ day: "平日", until: 22 }, { day: "休日" }] } })
