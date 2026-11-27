@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test"
 import type { ListedSubject } from "../src/core/listed"
 import { readEnvelope } from "../src/core/observation"
 import { columnLabel, columnPlaceholder, type Column, type Field } from "../src/core/schema"
-import { dayAfter, draftFor, envelopeOf, listedValue, localDay, needsPosition, newRow, rowAfter, rowSettled } from "../src/web/draft"
+import { dayAfter, draftFor, envelopeOf, listedValue, localDay, needsPosition, newRow, readingWritten, rowAfter, rowSettled } from "../src/web/draft"
 import { copyrightIn, repositoryPage } from "../src/vite/credits"
 import { clampSize } from "../src/web/frame/resize"
 import { blocksOfMarkdown } from "../src/web/markdown"
@@ -128,6 +128,15 @@ describe("drafts", () => {
     const filled = { ...draft, values: { ...draft.values, sizes: [newRow(columns), { size: "小", count: "2" }, { size: "大" }] } }
     const read = readEnvelope(envelopeOf(schema, filled, CONTRIBUTOR, undefined), { ...JUDGING, schema })
     expect(read.ok ? read.value.submission.observation : undefined).toEqual({ kind: "amend", subject: { id: "node/1", name: "梅田駅" }, attributes: { sizes: [{ size: "小", count: 2 }, { size: "大" }] } })
+  })
+
+  test("a reading read from a text is written into a reading left empty or still holding what was read before, never over what was typed, and only in kana", () => {
+    expect(readingWritten("うめだえき", "", undefined)).toBe("うめだえき")
+    expect(readingWritten("ウメダエキ", "", undefined)).toBe("うめだえき")
+    expect(readingWritten("うめだえきまえ", "うめだえき", "うめだえき")).toBe("うめだえきまえ")
+    expect(readingWritten("うめだえきまえ", "うめだ", "うめだえき")).toBeUndefined()
+    expect(readingWritten("AEDうめだ", "", undefined)).toBeUndefined()
+    expect(readingWritten("うめだえき", "うめだえき", "うめだえき")).toBeUndefined()
   })
 
   test("a cell shows the placeholder its row calls for, or the column's own", () => {

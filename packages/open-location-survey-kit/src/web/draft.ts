@@ -1,6 +1,6 @@
 import type { ListedSubject } from "../core/listed"
 import type { Position, Source } from "../core/observation"
-import type { AttributeValue, Column, Field, ObservationKind, Row, SurveySchema } from "../core/schema"
+import { kanaOf, type AttributeValue, type Column, type Field, type ObservationKind, type Row, type SurveySchema } from "../core/schema"
 
 /** A row of a table as the form holds it: what was typed in each cell, by its column. */
 export type RowDraft = Readonly<Record<string, string>>
@@ -28,6 +28,17 @@ const asDraftValue = (value: AttributeValue | undefined): DraftValue | undefined
   if (typeof value === "boolean") return value
   if (isRows(value)) return value.map((row) => Object.fromEntries(Object.entries(row).map(([key, cell]) => [key, String(cell)] as const)))
   return Array.isArray(value) ? value.join("、") : String(value)
+}
+
+/**
+ * What a reading read from a text writes into its field: what was read,
+ * where the field is empty or still holds what was read before — never over
+ * what a person typed. A reading with anything but kana in it, a word the
+ * reader could not read, writes nothing.
+ */
+export const readingWritten = (read: string, current: string, readBefore: string | undefined): string | undefined => {
+  const reading = kanaOf(read)
+  return /^[ぁ-ゖー]+$/.test(reading) && (current.trim() === "" || current === readBefore) && current !== reading ? reading : undefined
 }
 
 /** A field's value as the form holds it before anything is typed: a table opens with one row added, for the first to be typed straight in. */

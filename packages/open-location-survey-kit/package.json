@@ -9,6 +9,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./server": "./src/server/index.ts",
+    "./reading": "./src/reading/index.ts",
+    "./reading/train": "./src/reading/train/index.ts",
     "./web": "./src/web/index.ts",
     "./web/theme.css": "./src/web/theme.css",
     "./vite": "./src/vite/index.ts"

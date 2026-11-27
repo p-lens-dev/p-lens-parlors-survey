@@ -57,7 +57,8 @@ export const aedSchema: SurveySchema = {
 }
 ```
 
-Field kinds: `text`, `kana` (a reading, kept in hiragana), `choice`, `words`,
+Field kinds: `text`, `kana` (a reading, kept in hiragana, read in the form
+from the field `readsFrom` names when the page has a reading model), `choice`, `words`,
 `number` (with `unbounded`, a box beside it whose words — 上限なし — stand in
 for the number where a thing has no bound), `flag`, `rows` (a table rows are added to, every row the same
 columns, each a `text`, a `choice` or a `number`), and `photo` — declarable now, refused until the kit has
@@ -218,6 +219,30 @@ found by walking `node_modules` out from what the page declares it needs, each
 with the licence it declares, its copyright notice, its licence in full and
 its repository. Nothing on that page is written by hand. The plugin is
 TypeScript, so Vite runs under Bun (`bun --bun vite`).
+
+## Readings
+
+`open-location-survey-kit/reading` reads a name into its reading, so a `kana`
+field with `readsFrom` fills in as the name is typed: each kanji's candidate
+readings with their changes of sound (連濁, 半濁, 促音) make a lattice, a
+linear CRF over hashed features scores it, Viterbi takes the best path, and a
+lexicon reads whole the words the scorer gets wrong. Kana are read as
+hiragana, digits by their names, an initialism of up to three capitals letter
+by letter, and marks as nothing; a word in Latin letters the lexicon does not
+have is left as it is, and a reading with it is not written in. The page
+fetches the model the first time a name is typed, from `readingModel` in its
+config; with none, readings are typed.
+
+`open-location-survey-kit/reading/train` builds a model, under Bun, from the
+EDRDG's JMdict, JMnedict and KANJIDIC2, JmdictFurigana's alignments and Japan
+Post's KEN_ALL: `readJmdict` and the rest read the files as released,
+`exampleOf` makes the examples, weighted as the survey wants, and
+`buildModel` draws the table, trains the scorer and fills the lexicon to the
+bytes given: the words it is given, such as names, are kept first and score
+above the words it learns, so a name is never cut up by them. A model is derived from the
+EDRDG's dictionaries and so is under CC BY-SA 4.0 with attribution to the
+Group, whatever licence the code is under; keep it in a package of its own
+that says so, and `/licenses` credits it.
 
 ## Outputs
 

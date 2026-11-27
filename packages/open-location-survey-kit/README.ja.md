@@ -44,7 +44,7 @@ export const aedSchema: SurveySchema = {
 }
 ```
 
-項目の種類：`text`、`kana`（読み。ひらがなで持つ）、`choice`、`words`、`number`、`flag`、`rows`（行を足していける表。どの行も同じ列で、列は `text`・`choice`・`number`）、`photo`。`photo` は宣言だけできます。キットに写真の置き場所ができるまで、写真の付いた報告は断ります。
+項目の種類：`text`、`kana`（読み。ひらがなで持つ。ページによみのモデルがあれば、`readsFrom` が指す欄から読んで埋める）、`choice`、`words`、`number`、`flag`、`rows`（行を足していける表。どの行も同じ列で、列は `text`・`choice`・`number`）、`photo`。`photo` は宣言だけできます。キットに写真の置き場所ができるまで、写真の付いた報告は断ります。
 
 報告の種類：`add`（一覧にないもの）、`locate`（一覧にあるものの座標）、`gone`（一覧にあるものがなくなった）、`amend`（訂正）。
 
@@ -150,6 +150,12 @@ export default defineConfig({ plugins: [solid(), tailwindcss(), surveyKit({ titl
 ```
 
 ページのタイトルと、検索エンジンに伝える説明を HTML に書き込みます。そして `/licenses` に出すものを集めます。ページが必要だと宣言しているものから `node_modules` をたどり、ページと一緒に配られるパッケージをすべて見つけ、それぞれが宣言するライセンス、著作権表示、ライセンスの全文、リポジトリを読みます。このページに手で書くものはありません。プラグインは TypeScript なので、Vite は Bun の上で動かします（`bun --bun vite`）。
+
+## よみ
+
+`open-location-survey-kit/reading` は名前をよみに読みます。`readsFrom` を持つ `kana` の欄は、名前を打つと自動で埋まります。仕組みはこうです。漢字ごとの読みの候補を、音の変化（連濁、半濁、促音）も含めてラティスにします。それをハッシュした特徴の線形 CRF で点数付けし、Viterbi で一番よい道を選びます。点数付けが読み誤る語は、例外辞書が語ごと読みます。かなはひらがなに、数字は 1 桁ずつ、大文字 3 文字までの略語は 1 文字ずつ読み、記号は読みません。例外辞書にない英単語はそのまま残り、それを含むよみは書き込みません。モデルは、名前が初めて打たれたときに、ページの config の `readingModel` から取ってきます。なければ、よみは手で打ちます。
+
+`open-location-survey-kit/reading/train` は Bun の上でモデルを作ります。材料は EDRDG の JMdict・JMnedict・KANJIDIC2、JmdictFurigana の対応付け、日本郵便の KEN_ALL です。`readJmdict` などが配布されたままのファイルを読み、`exampleOf` が例を作ります。例の重みは調査の側が決めます。`buildModel` が候補表を作り、点数付けを学習し、指定のバイト数まで例外辞書を埋めます。名前など渡された語は必ず辞書に入れ、学習で覚えた語より高い点を付けます。だから名前が覚えた語に切り刻まれることはありません。モデルは EDRDG の辞書から派生するので、コードのライセンスにかかわらず CC BY-SA 4.0 で、EDRDG の表示が要ります。そう書いた専用のパッケージに置けば、`/licenses` に載ります。
 
 ## 出力
 

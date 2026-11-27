@@ -37,6 +37,7 @@ the ODbL.
 ```text
 packages/open-location-survey-kit/  the domain-free survey tool (MIT)
 packages/parlor-schema/             what a parlor is: its fields and rules
+packages/parlor-reading/            the model a parlor's name is read into its reading by (CC BY-SA 4.0)
 apps/web/                           the page: SurveyApp with the parlor schema
 apps/web/branding/                  this survey's name, description, operator, privacy policy and icon
 apps/api/                           the Worker: surveyWorker with the parlor schema and a GitHub App sink
@@ -51,6 +52,7 @@ is 地理院タイル, so within Japan for now).
 | Replace | Where |
 |---|---|
 | What is surveyed: its fields and rules | `packages/parlor-schema/` (put your own schema in its place) |
+| The model a name is read into its reading by, or none (`readingModel: undefined`) | `packages/parlor-reading/` |
 | The survey's name, description, summary for search engines, operator, where the data is kept, the list's attribution | `apps/web/branding/branding.ts` |
 | The privacy policy (Markdown) | `apps/web/branding/privacy.md` |
 | The icon in the browser's tab | `apps/web/branding/favicon.svg` |
@@ -266,3 +268,9 @@ tiles and the list, as `apps/web/public/_headers` says.
 [MIT](LICENSE).
 
 Map tiles: 出典：国土地理院. Parlor data © OpenStreetMap contributors (ODbL).
+
+The reading model (`packages/parlor-reading/model.bin`) is derived from JMdict,
+JMnedict and KANJIDIC2 © Electronic Dictionary Research and Development Group
+and is under CC BY-SA 4.0; it also uses JmdictFurigana (MIT) and Japan Post's
+postal code data. See `packages/parlor-reading/LICENSE`; the page shows it on
+`/licenses`.

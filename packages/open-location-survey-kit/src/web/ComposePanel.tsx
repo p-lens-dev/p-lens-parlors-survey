@@ -2,13 +2,14 @@ import { createEffect, createSignal, For, Index, Match, on, Show, Switch, type J
 
 import type { Source } from "../core/observation"
 import { problemText } from "../core/problem-text"
-import { columnLabel, columnPlaceholder, type Column, type Problem, type Field } from "../core/schema"
+import { columnLabel, columnPlaceholder, kanaOf, type Column, type Problem, type Field } from "../core/schema"
 import type { SurveyConfig } from "./config"
 import { Button, Check, CloseButton, FieldBox, FieldGroup, inputClass, TextInput } from "./controls"
 import { OfferedInput } from "./OfferedInput"
 import type { Offers } from "./offered"
 import { createDebounced } from "./debounce"
-import { dayAfter, emptyValue, listedValue, newRow, rowAfter, rowSettled, type Draft, type DraftValue, type RowDraft } from "./draft"
+import { dayAfter, emptyValue, listedValue, newRow, readingWritten, rowAfter, rowSettled, type Draft, type DraftValue, type RowDraft } from "./draft"
+import { loadReader } from "./reading"
 import { Turnstile } from "./Turnstile"
 
 /** Where a report being written stands: being edited, on its way, or refused with what to fix. */
@@ -97,6 +98,9 @@ const LabelledInput = (props: { readonly kind: Field["kind"]; readonly label: st
 const cellLabel = (column: Column, row: RowDraft): string => `${columnLabel(column, row)}${column.kind.type === "number" && column.kind.unit !== undefined ? `（${column.kind.unit}）` : ""}`
 
 type RowsKind = Extract<Field["kind"], { readonly type: "rows" }>
+
+/** A field's kind, where it is a table. */
+const rowsOf = (field: Field): RowsKind | undefined => (field.kind.type === "rows" ? field.kind : undefined)
 
 /** One cell of a row under its label, a number with a box for no bound across the row. A text that fills other cells says when what it holds has stood still. */
 const Cell = (props: { readonly column: Column; readonly row: RowDraft; readonly onChange: (value: string) => void; readonly onSettled: () => void }): JSX.Element => {
@@ -261,12 +265,17 @@ const fieldsFor = (config: SurveyConfig, draft: Draft): readonly Field[] =>
 const askedFields = (config: SurveyConfig, draft: Draft): readonly Field[] =>
   draft.kind === "amend" ? fieldsFor(config, draft).filter((field) => field.askedInCorrection !== undefined) : []
 
-/** The fields in the order the form shows them: those asked for only when asked to come after the last that is not a table. */
-const formFields = (config: SurveyConfig, draft: Draft): readonly Field[] => {
+/** A part of the form: a field, or a group of fields a correction asks for only when asked to. */
+type FormPart = { readonly type: "field"; readonly field: Field } | { readonly type: "asked"; readonly ask: string; readonly fields: readonly Field[] }
+
+/** The form's parts in the order it shows them: the groups asked for only when asked to come after the last field that is not a table. */
+const formParts = (config: SurveyConfig, draft: Draft): readonly FormPart[] => {
   const asked = askedFields(config, draft)
   const rest = fieldsFor(config, draft).filter((field) => field.tuckedBeside === undefined && !asked.includes(field))
   const at = rest.findLastIndex((field) => field.kind.type !== "rows") + 1
-  return [...rest.slice(0, at), ...asked, ...rest.slice(at)]
+  const groups = [...new Set(asked.map((field) => field.askedInCorrection ?? ""))].map((ask): FormPart => ({ type: "asked", ask, fields: asked.filter((field) => field.askedInCorrection === ask) }))
+  const fields = (some: readonly Field[]): readonly FormPart[] => some.map((field) => ({ type: "field", field }))
+  return [...fields(rest.slice(0, at)), ...groups, ...fields(rest.slice(at))]
 }
 
 /** A field's value as the list has it, where it is text to show. */
@@ -276,21 +285,24 @@ const listedText = (draft: Draft, field: Field): string | undefined => {
 }
 
 /**
- * A field a correction asks for only when asked to: the button at the right
- * that brings it out, or the field, shown already where it holds something
- * else than the list, with the small ✕ that puts it back as the list has it.
+ * A group of fields a correction asks for only when asked to: the button at
+ * the right that brings them out, or the fields, shown already where one
+ * holds something else than the list, under what the button said and the
+ * small ✕ that puts them all back as the list has them.
  */
-const AskedField = (props: {
-  readonly field: Field
+const AskedGroup = (props: {
+  readonly fields: readonly Field[]
+  readonly words: { readonly ask: string; readonly away: string }
   readonly draft: Draft
   readonly offers: Offers
+  readonly optional: string
   readonly setValue: (key: string, value: DraftValue) => void
 }): JSX.Element => {
   const [asked, setAsked] = createSignal(false)
-  const out = (): boolean => asked() || JSON.stringify(props.draft.values[props.field.key]) !== JSON.stringify(listedValue(props.draft, props.field))
+  const out = (): boolean => asked() || props.fields.some((field) => JSON.stringify(props.draft.values[field.key]) !== JSON.stringify(listedValue(props.draft, field)))
   const putBack = (): void => {
     setAsked(false)
-    props.setValue(props.field.key, listedValue(props.draft, props.field))
+    props.fields.forEach((field) => props.setValue(field.key, listedValue(props.draft, field)))
   }
   return (
     <Show
@@ -298,21 +310,60 @@ const AskedField = (props: {
       fallback={
         <div class="flex justify-end">
           <Button tone="outline" size="compact" onClick={() => setAsked(true)}>
-            {props.field.askedInCorrection?.ask}
+            {props.words.ask}
           </Button>
         </div>
       }
     >
-      <div class="flex flex-col gap-1" role="group" aria-label={props.field.label}>
+      <div class="flex flex-col gap-3" role="group" aria-label={props.words.ask}>
         <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-semibold text-text-secondary">{props.field.label}</span>
-          <CloseButton label={props.field.askedInCorrection?.away ?? ""} size="small" onClick={putBack} />
+          <span class="text-xs font-semibold text-text-secondary">{props.words.ask}</span>
+          <CloseButton label={props.words.away} size="small" onClick={putBack} />
         </div>
-        <FieldInput field={props.field} value={props.draft.values[props.field.key]} offers={props.offers[props.field.key]} onChange={(value) => props.setValue(props.field.key, value)} />
-        <Show when={props.field.hint}>{(hint) => <span class="text-xs text-text-muted">{hint()}</span>}</Show>
+        <For each={props.fields}>
+          {(field) => (
+            <LabelledInput kind={field.kind} label={labelOf(field, props.draft, props.optional)} hint={field.hint}>
+              <FieldInput field={field} value={props.draft.values[field.key]} offers={props.offers[field.key]} onChange={(value) => props.setValue(field.key, value)} />
+            </LabelledInput>
+          )}
+        </For>
       </div>
     </Show>
   )
+}
+
+/**
+ * Each reading the form reads from another field, written in once that
+ * field's text has stood still (`readingWritten`). The reader is loaded the
+ * first time there is a text to read; a survey with no model, or one that
+ * cannot be loaded, leaves the readings to be typed.
+ */
+const createReadings = (config: SurveyConfig, draft: () => Draft, setValue: (key: string, value: DraftValue) => void): void => {
+  const model = config.readingModel
+  if (model === undefined) return
+  const textOf = (key: string): string => ((value) => (typeof value === "string" ? value : ""))(draft().values[key])
+  config.schema.fields.forEach((field) => {
+    const from = field.kind.type === "kana" ? field.kind.readsFrom : undefined
+    if (from === undefined) return
+    const settled = createDebounced(() => textOf(from))
+    const [readBefore, setReadBefore] = createSignal<string | undefined>(undefined)
+    createEffect(
+      on(
+        settled,
+        (text) => {
+          if (text.trim() === "") return
+          void loadReader(model).then((reader) => {
+            if (!reader.ok) return console.warn(reader.error)
+            const read = reader.value(text)
+            const written = readingWritten(read, textOf(field.key), readBefore())
+            setReadBefore(kanaOf(read))
+            if (written !== undefined) setValue(field.key, written)
+          })
+        },
+        { defer: true },
+      ),
+    )
+  })
 }
 
 const PositionRow = (props: { readonly config: SurveyConfig; readonly draft: Draft; readonly onPlace: () => void }): JSX.Element => {
@@ -386,6 +437,7 @@ export const ComposePanel = (props: {
   const words = props.config.words
   const set = (patch: Partial<Draft>): void => props.onChange({ ...props.draft, ...patch })
   const setValue = (key: string, value: DraftValue): void => set({ values: { ...props.draft.values, [key]: value } })
+  createReadings(props.config, () => props.draft, setValue)
   return (
     <form
       class="flex flex-col gap-4"
@@ -397,35 +449,41 @@ export const ComposePanel = (props: {
       <div>
         <h2 class="text-lg font-bold text-text-primary">{words.observations[props.draft.kind]}</h2>
         <Show when={props.draft.subject}>{(subject) => <p class="text-sm text-text-secondary">{subject().name}</p>}</Show>
-        <For each={askedFields(props.config, props.draft)}>{(field) => <Show when={listedText(props.draft, field)}>{(text) => <p class="text-sm text-text-secondary">{text()}</p>}</Show>}</For>
+        <For each={askedFields(props.config, props.draft).filter((field) => field.key !== props.config.schema.nameField)}>{(field) => <Show when={listedText(props.draft, field)}>{(text) => <p class="text-sm text-text-secondary">{text()}</p>}</Show>}</For>
       </div>
 
-      <For each={formFields(props.config, props.draft)}>
-        {(field) => (
+      <For each={formParts(props.config, props.draft)}>
+        {(part) => (
           <Show
-            when={field.askedInCorrection === undefined || props.draft.kind !== "amend"}
-            fallback={<AskedField field={field} draft={props.draft} offers={props.offers} setValue={setValue} />}
+            when={part.type === "field" ? part.field : undefined}
+            fallback={
+              <Show when={part.type === "asked" ? part : undefined}>
+                {(group) => <AskedGroup fields={group().fields} words={props.config.schema.asks?.[group().ask] ?? { ask: "", away: "" }} draft={props.draft} offers={props.offers} optional={words.ui.optional} setValue={setValue} />}
+              </Show>
+            }
           >
-            <Show
-              when={field.kind.type === "rows" ? field.kind : undefined}
-              fallback={
-                <LabelledInput kind={field.kind} label={labelOf(field, props.draft, words.ui.optional)} hint={field.hint}>
-                  <FieldInput field={field} value={props.draft.values[field.key]} offers={props.offers[field.key]} onChange={(value) => setValue(field.key, value)} />
-                </LabelledInput>
-              }
-            >
-              {(kind) => (
-                <TableWithBeside
-                  field={field}
-                  kind={kind()}
-                  beside={fieldsFor(props.config, props.draft).filter((other) => other.tuckedBeside?.field === field.key)}
-                  draft={props.draft}
-                  words={words}
-                  offers={props.offers}
-                  setValue={setValue}
-                />
-              )}
-            </Show>
+            {(field) => (
+              <Show
+                when={rowsOf(field())}
+                fallback={
+                  <LabelledInput kind={field().kind} label={labelOf(field(), props.draft, words.ui.optional)} hint={field().hint}>
+                    <FieldInput field={field()} value={props.draft.values[field().key]} offers={props.offers[field().key]} onChange={(value) => setValue(field().key, value)} />
+                  </LabelledInput>
+                }
+              >
+                {(kind) => (
+                  <TableWithBeside
+                    field={field()}
+                    kind={kind()}
+                    beside={fieldsFor(props.config, props.draft).filter((other) => other.tuckedBeside?.field === field().key)}
+                    draft={props.draft}
+                    words={words}
+                    offers={props.offers}
+                    setValue={setValue}
+                  />
+                )}
+              </Show>
+            )}
           </Show>
         )}
       </For>

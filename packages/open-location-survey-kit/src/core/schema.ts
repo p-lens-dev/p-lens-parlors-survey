@@ -59,7 +59,13 @@ export const columnLabel = (column: Column, row: Readonly<Record<string, unknown
  */
 export type FieldKind =
   | { readonly type: "text"; readonly maxLength: number; readonly minLength?: number }
-  | { readonly type: "kana"; readonly maxLength: number; readonly minLength?: number }
+  | {
+      readonly type: "kana"
+      readonly maxLength: number
+      readonly minLength?: number
+      /** The text field it is the reading of: read from it in the form once its text has stood still, there to be typed over where the reading is otherwise. */
+      readonly readsFrom?: string
+    }
   | {
       readonly type: "choice"
       readonly options: readonly string[]
@@ -107,10 +113,10 @@ export interface Field {
   readonly tuckedBeside?: { readonly field: string; readonly add: string; readonly away: string }
   /**
    * In a correction, shown as the list has it under the thing's name and
-   * corrected only when asked for: what the button that brings out the field
-   * says, and what the one that puts it back as the list has it is called.
+   * corrected only when asked for, with the other fields of its group: a
+   * key of the schema's `asks`.
    */
-  readonly askedInCorrection?: { readonly ask: string; readonly away: string }
+  readonly askedInCorrection?: string
 }
 
 /** Why something a person sent cannot be taken. `field` is a field's key or a part of the submission. */
@@ -136,6 +142,8 @@ export interface SurveySchema {
   readonly observations: readonly ObservationKind[]
   /** The field a thing is called by. */
   readonly nameField: string
+  /** The groups of fields a correction asks for only when asked to, by key: what the button that brings one out says, and what the one that puts it back as the list has it is called. */
+  readonly asks?: Readonly<Record<string, { readonly ask: string; readonly away: string }>>
   /** Rules beyond each field's kind, run once every field has the kind it should; may settle values too. */
   readonly refine?: (attributes: Attributes, kind: "add" | "amend") => Result<Attributes, readonly Problem[]>
   /** Words for the reasons `refine` gives, keyed by reason. */

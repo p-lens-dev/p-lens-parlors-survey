@@ -1,3 +1,4 @@
+import readingModel from "@p-lens-survey/parlor-reading/model.bin?url"
 import { brokerOrder, parlorSchema } from "@p-lens-survey/parlor-schema"
 import { render } from "solid-js/web"
 import { GSI_PALE, japanese, type ListedSubject } from "open-location-survey-kit"
@@ -54,6 +55,7 @@ const config: SurveyConfig = {
   groupField: "prefecture",
   summarize: (subject) => `${text(subject, "prefecture")}${text(subject, "address")}`,
   linkOf: (subject) => text(subject, "officialUrl") || undefined,
+  readingModel,
   turnstileKey: import.meta.env.VITE_TURNSTILE_SITE_KEY || undefined,
   callers: callerOrigins.length === 0 ? undefined : { origins: callerOrigins, note: branding.callerNote, answerOf },
 }

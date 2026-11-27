@@ -11,9 +11,10 @@
     "dev-list": "bun scripts/dev-list.ts"
   },
   "dependencies": {
+    "@p-lens-survey/parlor-reading": "workspace:*",
     "@p-lens-survey/parlor-schema": "workspace:*",
-    "open-location-survey-kit": "workspace:*",
     "maplibre-gl": "^6.12.0",
+    "open-location-survey-kit": "workspace:*",
     "solid-js": "^1.9.15"
   },
   "devDependencies": {

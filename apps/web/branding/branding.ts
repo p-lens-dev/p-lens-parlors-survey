@@ -16,7 +16,7 @@ export const branding = {
   /** What search engines are told the page is; not shown on the page. */
   summary: "パチンコ・パチスロ店舗を誰でも検索できます。全国の店舗をオープンデータとして地図と一覧で公開しています。",
   /** The page of whoever runs the survey. */
-  operatorUrl: "https://app.p-lens.jp/",
+  operatorUrl: "https://github.com/p-lens-dev",
   /** Where the list is kept and reports are filed, named as the survey calls it. */
   dataLink: { label: "店舗データ", url: "https://github.com/p-lens-dev/p-lens-parlors" },
   /** Where each report is filed as a public issue, a few tens of seconds after it is taken. */

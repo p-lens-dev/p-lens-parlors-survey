@@ -141,6 +141,11 @@ describe("parlorSchema", () => {
     expect(reasons({ prizes: [{ name: "大", corner: "4円パチンコ", tokens: 1400 }, { name: "大", corner: "4円パチンコ", yen: 5000 }] }, "amend")).toEqual(["prizes:repeated-prize"])
   })
 
+  test("asks in a correction for the name, its reading, the address and the search words only behind one button, 店名や住所の変更報告", () => {
+    expect(parlorSchema.fields.filter((field) => field.askedInCorrection === "identity").map((field) => field.key)).toEqual(["name", "reading", "address", "keywords"])
+    expect(parlorSchema.asks).toEqual({ identity: { ask: "店名や住所の変更報告", away: "店名や住所の変更をやめる" } })
+  })
+
   test("takes a report of a day up to half a year ahead: a change posted before it comes", () => {
     expect(parlorSchema.observedAhead).toBe(183)
   })
