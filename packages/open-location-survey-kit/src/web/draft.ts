@@ -32,13 +32,13 @@ const asDraftValue = (value: AttributeValue | undefined): DraftValue | undefined
 
 /**
  * What a reading read from a text writes into its field: what was read,
- * where the field is empty or still holds what was read before — never over
- * what a person typed. A reading with anything but kana in it, a word the
- * reader could not read, writes nothing.
+ * where the field is empty or still holds what the reader wrote there
+ * last — never over what a person typed. A reading with anything but kana
+ * in it, a word the reader could not read, writes nothing.
  */
-export const readingWritten = (read: string, current: string, readBefore: string | undefined): string | undefined => {
+export const readingWritten = (read: string, current: string, writtenBefore: string | undefined): string | undefined => {
   const reading = kanaOf(read)
-  return /^[ぁ-ゖー]+$/.test(reading) && (current.trim() === "" || current === readBefore) && current !== reading ? reading : undefined
+  return /^[ぁ-ゖー]+$/.test(reading) && (current.trim() === "" || current === writtenBefore) && current !== reading ? reading : undefined
 }
 
 /** A field's value as the form holds it before anything is typed: a table opens with one row added, for the first to be typed straight in. */

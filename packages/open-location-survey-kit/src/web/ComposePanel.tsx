@@ -1,8 +1,8 @@
-import { createEffect, createSignal, For, Index, Match, on, Show, Switch, type JSX } from "solid-js"
+import { createEffect, createMemo, createSignal, For, Index, Match, on, Show, Switch, type JSX } from "solid-js"
 
 import type { Source } from "../core/observation"
 import { problemText } from "../core/problem-text"
-import { columnLabel, columnPlaceholder, kanaOf, type Column, type Problem, type Field } from "../core/schema"
+import { columnLabel, columnPlaceholder, type Column, type Field, type ObservationKind, type Problem } from "../core/schema"
 import type { SurveyConfig } from "./config"
 import { Button, Check, CloseButton, FieldBox, FieldGroup, inputClass, TextInput } from "./controls"
 import { OfferedInput } from "./OfferedInput"
@@ -258,20 +258,25 @@ const TableWithBeside = (props: {
 }
 
 /** The fields a report asks for: every field for a new thing, the correctable ones for a correction. Photos wait for a place to keep them. */
-const fieldsFor = (config: SurveyConfig, draft: Draft): readonly Field[] =>
-  config.schema.fields.filter((field) => field.kind.type !== "photo" && (draft.kind === "add" || (draft.kind === "amend" && field.amendable)))
+const fieldsFor = (config: SurveyConfig, kind: ObservationKind): readonly Field[] =>
+  config.schema.fields.filter((field) => field.kind.type !== "photo" && (kind === "add" || (kind === "amend" && field.amendable)))
 
 /** The correctable fields a correction asks for only when asked to, kept apart from the rest of its form. */
-const askedFields = (config: SurveyConfig, draft: Draft): readonly Field[] =>
-  draft.kind === "amend" ? fieldsFor(config, draft).filter((field) => field.askedInCorrection !== undefined) : []
+const askedFields = (config: SurveyConfig, kind: ObservationKind): readonly Field[] =>
+  kind === "amend" ? fieldsFor(config, kind).filter((field) => field.askedInCorrection !== undefined) : []
 
 /** A part of the form: a field, or a group of fields a correction asks for only when asked to. */
 type FormPart = { readonly type: "field"; readonly field: Field } | { readonly type: "asked"; readonly ask: string; readonly fields: readonly Field[] }
 
-/** The form's parts in the order it shows them: the groups asked for only when asked to come after the last field that is not a table. */
-const formParts = (config: SurveyConfig, draft: Draft): readonly FormPart[] => {
-  const asked = askedFields(config, draft)
-  const rest = fieldsFor(config, draft).filter((field) => field.tuckedBeside === undefined && !asked.includes(field))
+/**
+ * The form's parts in the order it shows them: the groups asked for only
+ * when asked to come after the last field that is not a table. They are
+ * made anew only when the kind of report changes, since a part made anew
+ * is drawn anew and the input being typed in would lose its focus.
+ */
+const formParts = (config: SurveyConfig, kind: ObservationKind): readonly FormPart[] => {
+  const asked = askedFields(config, kind)
+  const rest = fieldsFor(config, kind).filter((field) => field.tuckedBeside === undefined && !asked.includes(field))
   const at = rest.findLastIndex((field) => field.kind.type !== "rows") + 1
   const groups = [...new Set(asked.map((field) => field.askedInCorrection ?? ""))].map((ask): FormPart => ({ type: "asked", ask, fields: asked.filter((field) => field.askedInCorrection === ask) }))
   const fields = (some: readonly Field[]): readonly FormPart[] => some.map((field) => ({ type: "field", field }))
@@ -346,7 +351,7 @@ const createReadings = (config: SurveyConfig, draft: () => Draft, setValue: (key
     const from = field.kind.type === "kana" ? field.kind.readsFrom : undefined
     if (from === undefined) return
     const settled = createDebounced(() => textOf(from))
-    const [readBefore, setReadBefore] = createSignal<string | undefined>(undefined)
+    const [writtenBefore, setWrittenBefore] = createSignal<string | undefined>(undefined)
     createEffect(
       on(
         settled,
@@ -354,10 +359,10 @@ const createReadings = (config: SurveyConfig, draft: () => Draft, setValue: (key
           if (text.trim() === "") return
           void loadReader(model).then((reader) => {
             if (!reader.ok) return console.warn(reader.error)
-            const read = reader.value(text)
-            const written = readingWritten(read, textOf(field.key), readBefore())
-            setReadBefore(kanaOf(read))
-            if (written !== undefined) setValue(field.key, written)
+            const written = readingWritten(reader.value(text), textOf(field.key), writtenBefore())
+            if (written === undefined) return
+            setWrittenBefore(written)
+            setValue(field.key, written)
           })
         },
         { defer: true },
@@ -438,6 +443,8 @@ export const ComposePanel = (props: {
   const set = (patch: Partial<Draft>): void => props.onChange({ ...props.draft, ...patch })
   const setValue = (key: string, value: DraftValue): void => set({ values: { ...props.draft.values, [key]: value } })
   createReadings(props.config, () => props.draft, setValue)
+  const kind = createMemo(() => props.draft.kind)
+  const parts = createMemo(() => formParts(props.config, kind()))
   return (
     <form
       class="flex flex-col gap-4"
@@ -449,10 +456,10 @@ export const ComposePanel = (props: {
       <div>
         <h2 class="text-lg font-bold text-text-primary">{words.observations[props.draft.kind]}</h2>
         <Show when={props.draft.subject}>{(subject) => <p class="text-sm text-text-secondary">{subject().name}</p>}</Show>
-        <For each={askedFields(props.config, props.draft).filter((field) => field.key !== props.config.schema.nameField)}>{(field) => <Show when={listedText(props.draft, field)}>{(text) => <p class="text-sm text-text-secondary">{text()}</p>}</Show>}</For>
+        <For each={askedFields(props.config, props.draft.kind).filter((field) => field.key !== props.config.schema.nameField)}>{(field) => <Show when={listedText(props.draft, field)}>{(text) => <p class="text-sm text-text-secondary">{text()}</p>}</Show>}</For>
       </div>
 
-      <For each={formParts(props.config, props.draft)}>
+      <For each={parts()}>
         {(part) => (
           <Show
             when={part.type === "field" ? part.field : undefined}
@@ -475,7 +482,7 @@ export const ComposePanel = (props: {
                   <TableWithBeside
                     field={field()}
                     kind={kind()}
-                    beside={fieldsFor(props.config, props.draft).filter((other) => other.tuckedBeside?.field === field().key)}
+                    beside={fieldsFor(props.config, props.draft.kind).filter((other) => other.tuckedBeside?.field === field().key)}
                     draft={props.draft}
                     words={words}
                     offers={props.offers}

@@ -130,7 +130,7 @@ describe("drafts", () => {
     expect(read.ok ? read.value.submission.observation : undefined).toEqual({ kind: "amend", subject: { id: "node/1", name: "梅田駅" }, attributes: { sizes: [{ size: "小", count: 2 }, { size: "大" }] } })
   })
 
-  test("a reading read from a text is written into a reading left empty or still holding what was read before, never over what was typed, and only in kana", () => {
+  test("a reading read from a text is written into a reading left empty or still holding what the reader wrote last, never over what was typed, and only in kana", () => {
     expect(readingWritten("うめだえき", "", undefined)).toBe("うめだえき")
     expect(readingWritten("ウメダエキ", "", undefined)).toBe("うめだえき")
     expect(readingWritten("うめだえきまえ", "うめだえき", "うめだえき")).toBe("うめだえきまえ")
