@@ -22,7 +22,7 @@ export const featureOf = (record: SurveyRecord): Feature<Point | null> => {
 const SURROUNDINGS_METRES = 300
 
 /** How many straight pieces the ring around a position is drawn in: enough to read as a circle. */
-const RING_PIECES = 48
+const RING_PIECES = 24
 
 const METRES_PER_DEGREE = 111_320
 
