@@ -26,7 +26,8 @@ export interface SubjectRef {
 /**
  * What a person reports: a thing missing from the list, where a listed thing
  * is, that the list has a listed thing's position or what it is known by
- * wrong, that a listed thing is gone, or a correction to the rest of it. A
+ * wrong, that a listed thing is gone — and since which day, YYYY-MM-DD, where
+ * the person knows — or a correction to the rest of it. A
  * report states a fact about the world; turning it into map data is left to
  * mappers. A `correct` stands against what the list already says, and is a
  * kind of its own so that nothing that takes in a first position takes it in.
@@ -35,7 +36,7 @@ export type Observation =
   | { readonly kind: "add"; readonly attributes: Attributes; readonly position: Position }
   | { readonly kind: "locate"; readonly subject: SubjectRef; readonly position: Position }
   | { readonly kind: "correct"; readonly subject: SubjectRef; readonly position: Position | undefined; readonly attributes: Attributes }
-  | { readonly kind: "gone"; readonly subject: SubjectRef }
+  | { readonly kind: "gone"; readonly subject: SubjectRef; readonly goneOn?: string }
   | { readonly kind: "amend"; readonly subject: SubjectRef; readonly attributes: Attributes }
 
 /**
@@ -140,6 +141,20 @@ const observedOnOf = (value: unknown, today: string, ahead: number): Result<stri
   return gap >= -(DAYS_AHEAD_OF_UTC + ahead) && gap <= OLDEST_OBSERVATION_DAYS ? Ok(day) : Err({ field: "observedOn", reason: "invalid" })
 }
 
+/** Whether a text is a day there is, YYYY-MM-DD. */
+const isDay = (text: string): boolean => DAY.test(text) && !Number.isNaN(Date.parse(text)) && new Date(text).toISOString().slice(0, 10) === text
+
+/** The day a thing has been gone since, where one is given: however long ago. */
+const goneOnOf = (value: unknown): Result<string | undefined, Problem> => {
+  const day = textOf(value)
+  if (day === "") return Ok(undefined)
+  return isDay(day) ? Ok(day) : Err({ field: "goneOn", reason: "invalid" })
+}
+
+/** What a report says of days that cannot both be: a thing gone later than it was seen gone. */
+const daysAgree = (observation: Observation, observedOn: string): Result<void, Problem> =>
+  observation.kind === "gone" && observation.goneOn !== undefined && observation.goneOn > observedOn ? Err({ field: "goneOn", reason: "invalid" }) : Ok(undefined)
+
 const contributorOf = (value: unknown): Result<string, Problem> => (UUID.test(textOf(value)) ? Ok(textOf(value)) : Err({ field: "contributor", reason: "invalid" }))
 
 const failures = (results: readonly Result<unknown, Problem>[]): readonly Problem[] => results.flatMap((result) => (result.ok ? [] : [result.error]))
@@ -172,7 +187,8 @@ const observationOf = (value: unknown, judging: Judging): Result<Observation, re
     }
     case "gone": {
       const subject = subjectOf(given["subject"])
-      return subject.ok ? Ok({ kind, subject: subject.value }) : Err([subject.error])
+      const goneOn = goneOnOf(given["goneOn"])
+      return subject.ok && goneOn.ok ? Ok({ kind, subject: subject.value, ...(goneOn.value === undefined ? {} : { goneOn: goneOn.value }) }) : Err(failures([subject, goneOn]))
     }
     case "amend": {
       const subject = subjectOf(given["subject"])
@@ -201,12 +217,13 @@ export const readEnvelope = (body: unknown, judging: Judging): Result<Envelope, 
   const observedOn = observedOnOf(provenance["observedOn"], judging.today, judging.schema.observedAhead ?? 0)
   const contributor = contributorOf(provenance["contributor"])
   const consented = consent["cc0"] === true && consent["notCopied"] === true
-  if (observation.ok && source.ok && observedOn.ok && contributor.ok && consented) {
+  const days = observation.ok && observedOn.ok ? daysAgree(observation.value, observedOn.value) : Ok(undefined)
+  if (observation.ok && source.ok && observedOn.ok && contributor.ok && consented && days.ok) {
     const turnstile = textOf(value["turnstile"])
     return Ok({
       submission: { observation: observation.value, provenance: { source: source.value, observedOn: observedOn.value, contributor: contributor.value } },
       turnstile: turnstile === "" ? undefined : turnstile,
     })
   }
-  return Err([...(observation.ok ? [] : observation.error), ...failures([source, observedOn, contributor]), ...(consented ? [] : [{ field: "consent", reason: "required" }])])
+  return Err([...(observation.ok ? [] : observation.error), ...failures([source, observedOn, days, contributor]), ...(consented ? [] : [{ field: "consent", reason: "required" }])])
 }

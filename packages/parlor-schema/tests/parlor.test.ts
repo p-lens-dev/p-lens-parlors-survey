@@ -266,6 +266,7 @@ describe("what a parlor's reports are called", () => {
 
   test("a closing is called one", () => {
     expect(parlorWords.observations.gone).toBe("閉店を知らせる")
+    expect(parlorWords.goneOn).toBe("閉店日")
   })
 })
 

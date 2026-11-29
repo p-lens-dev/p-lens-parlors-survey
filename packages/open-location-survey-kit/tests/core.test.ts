@@ -165,6 +165,26 @@ describe("what a report names", () => {
   })
 })
 
+describe("a report that a listed thing is gone", () => {
+  const gone = (goneOn: unknown, observedOn = "2026-10-01") => readEnvelope(envelope({ kind: "gone", subject: { id: "node/1", name: "旧庁舎" }, goneOn }, { observedOn }), JUDGING)
+  const taken = (read: ReturnType<typeof gone>): unknown => (read.ok ? read.value.submission.observation : read.error)
+
+  test("may say since which day, however long ago, up to the day it was seen gone", () => {
+    expect(taken(gone("2026-09-30"))).toEqual({ kind: "gone", subject: { id: "node/1", name: "旧庁舎" }, goneOn: "2026-09-30" })
+    expect(taken(gone("2026-10-01"))).toMatchObject({ goneOn: "2026-10-01" })
+    expect(taken(gone("2019-03-31"))).toMatchObject({ goneOn: "2019-03-31" })
+  })
+
+  test("says nothing of the day where none is given", () => {
+    for (const none of [undefined, "", "  "]) expect(taken(gone(none))).toEqual({ kind: "gone", subject: { id: "node/1", name: "旧庁舎" } })
+  })
+
+  test("is refused where the day is none, or after the day it was seen gone", () => {
+    for (const wrong of ["2026-10-02", "2026-02-30", "2026/09/30", "昨日"]) expect(taken(gone(wrong))).toEqual([{ field: "goneOn", reason: "invalid" }])
+    expect(problemText({ field: "goneOn", reason: "invalid" }, aedSchema, japanese)).toBe("なくなった日は確認した日までの日付にしてください")
+  })
+})
+
 describe("subjectUnknown", () => {
   const listed = [{ id: "node/1", name: "旧庁舎", position: undefined, attributes: { name: "旧庁舎" } }]
   const gone = (id: string, name: string) => ({ kind: "gone" as const, subject: { id, name } })

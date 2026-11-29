@@ -58,6 +58,13 @@ describe("drafts", () => {
     expect(sent("amend")).toEqual({ kind: "amend", subject: { id: "node/1", name: "梅田駅" }, attributes: { access: "営業時間内" } } as never)
   })
 
+  test("a draft that a thing is gone says since which day where one is given, and is taken either way", () => {
+    const draft = { ...draftFor(aedSchema, "gone", subject("node/1", "梅田駅"), "2026-10-04"), cc0: true, notCopied: true }
+    const taken = (goneOn: string) => ((read) => (read.ok ? read.value.submission.observation : read.error))(readEnvelope(envelopeOf(aedSchema, { ...draft, goneOn }, CONTRIBUTOR, undefined), JUDGING))
+    expect(taken("")).toEqual({ kind: "gone", subject: { id: "node/1", name: "梅田駅" } })
+    expect(taken("2026-09-30")).toEqual({ kind: "gone", subject: { id: "node/1", name: "梅田駅" }, goneOn: "2026-09-30" })
+  })
+
   test("a new thing's draft becomes a report the server takes", () => {
     const draft = {
       ...draftFor(aedSchema, "add", undefined, "2026-10-04"),

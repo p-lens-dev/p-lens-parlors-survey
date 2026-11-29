@@ -17,6 +17,8 @@ export interface Draft {
   readonly position: Position | undefined
   readonly source: Source
   readonly observedOn: string
+  /** The day the thing has been gone since, in a report that it is gone; empty where it is not known. */
+  readonly goneOn: string
   readonly cc0: boolean
   readonly notCopied: boolean
 }
@@ -125,6 +127,7 @@ export const draftFor = (schema: SurveySchema, kind: ObservationKind, subject: L
   position: undefined,
   source: { kind: "on-site" },
   observedOn: today,
+  goneOn: "",
   cc0: false,
   notCopied: false,
 })
@@ -183,7 +186,7 @@ const observationOf = (schema: SurveySchema, draft: Draft): unknown => {
     case "correct":
       return { kind: "correct", subject: subjectRef(draft), position: draft.position, attributes: attributesOf(draft, changedFields(schema, draft, "correct")) }
     case "gone":
-      return { kind: "gone", subject: subjectRef(draft) }
+      return { kind: "gone", subject: subjectRef(draft), ...(draft.goneOn === "" ? {} : { goneOn: draft.goneOn }) }
     case "amend":
       return { kind: "amend", subject: subjectRef(draft), attributes: attributesOf(draft, changedFields(schema, draft, "amend")) }
   }

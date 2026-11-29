@@ -95,6 +95,13 @@ describe("issueOf", () => {
     expect(issueOf(gone, aedSchema, japanese).body).toContain("| 対象 | ` 旧｜庁舎 跡（node/1） ` |")
   })
 
+  test("says since which day a thing is gone where the report does, and nothing of it where it does not", () => {
+    const dated = recordOf("0192f0a0-0000-7000-8000-000000000005", "aed", "2026-10-05T09:00:00.000Z", { observation: { kind: "gone", subject: { id: "node/1", name: "旧庁舎" }, goneOn: "2026-09-30" }, provenance })
+    expect(issueOf(dated, aedSchema, japanese).body).toContain("| なくなった日 | ` 2026-09-30 ` |")
+    expect(issueOf(dated, aedSchema, japanese).body).toContain('"goneOn": "2026-09-30"')
+    expect(issueOf(gone, aedSchema, japanese).body).not.toContain("なくなった日")
+  })
+
   test("writes what was sent where it can only be shown: no mention, link or markup of its own, and no way out of a block", () => {
     const hostile = "x ``` </details> @someone <img src=x> [here](https://elsewhere.example) #1"
     const record = recordOf("0192f0a0-0000-7000-8000-000000000003", "aed", "2026-10-05T09:00:00.000Z", {

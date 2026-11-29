@@ -63,7 +63,7 @@ const observationLines = (observation: Observation, schema: SurveySchema, words:
         ...attributeLines(observation.attributes, schema),
       ]
     case "gone":
-      return [[words.subject, `${observation.subject.name}（${observation.subject.id}）`]]
+      return [[words.subject, `${observation.subject.name}（${observation.subject.id}）`], ...(observation.goneOn === undefined ? [] : [[words.goneOn, observation.goneOn] as const])]
     case "amend":
       return [[words.subject, `${observation.subject.name}（${observation.subject.id}）`], ...attributeLines(observation.attributes, schema)]
   }

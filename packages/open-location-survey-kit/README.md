@@ -66,7 +66,7 @@ somewhere to keep photos.
 
 Reports: `add` (a thing missing from the list), `locate` (where a listed thing
 is), `correct` (the list has its position or name wrong: a position, the
-`askedInCorrection` fields, or both), `gone` (a listed thing no longer there),
+`askedInCorrection` fields, or both), `gone` (a listed thing no longer there, and since which day where it is known),
 `amend` (a correction).
 
 `isForbidden` and `looksLikePlaceholder` help a schema's `refine` turn away

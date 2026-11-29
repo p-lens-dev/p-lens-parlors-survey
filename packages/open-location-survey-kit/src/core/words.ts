@@ -15,6 +15,8 @@ export interface Words {
   readonly gps: string
   readonly pin: string
   readonly observedOn: string
+  /** The day a thing has been gone since. */
+  readonly goneOn: string
   readonly source: string
   readonly subject: string
   readonly consentCc0: string
@@ -80,6 +82,8 @@ export interface Words {
     /** On the way back to the page that sent the person, once their report is taken. */
     readonly returnToCaller: string
     readonly goneGuide: string
+    /** Under the day a thing has been gone since: that it may be left empty. */
+    readonly goneOnHint: string
     readonly officialPage: string
     readonly noPositionYet: string
     readonly optional: string
@@ -96,6 +100,7 @@ export const japanese: Words = {
   gps: "端末の GPS",
   pin: "地図でピン",
   observedOn: "確認した日",
+  goneOn: "なくなった日",
   source: "出典",
   subject: "対象",
   consentCc0: "この投稿を CC0 で提供し、公開データや OpenStreetMap に使われることに同意します",
@@ -124,6 +129,7 @@ export const japanese: Words = {
     "position:basemap": "座標は表示されている地図の上で決めてください",
     "attributes:required": "直したい内容を入力してください",
     "observedOn:invalid": "確認した日は今日から1年以内の日付にしてください",
+    "goneOn:invalid": "なくなった日は確認した日までの日付にしてください",
   },
   parts: {
     kind: "種類",
@@ -132,6 +138,7 @@ export const japanese: Words = {
     position: "座標",
     source: "出典",
     observedOn: "確認した日",
+    goneOn: "なくなった日",
     contributor: "端末",
     consent: "同意",
   },
@@ -187,6 +194,7 @@ export const japanese: Words = {
     another: "続けて知らせる",
     returnToCaller: "もとのページに戻る",
     goneGuide: "なくなったこと（閉鎖の貼り紙、看板の撤去、別のものになっている など）を確かめたら知らせてください。",
+    goneOnHint: "日がわからなければ空のままにしてください。",
     officialPage: "運営者の公式ページ",
     noPositionYet: "まだ地図上の座標がわかっていません。",
     optional: "（任意）",

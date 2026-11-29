@@ -526,6 +526,9 @@ export const ComposePanel = (props: {
       </Show>
       <Show when={props.draft.kind === "gone"}>
         <p class="text-sm text-text-secondary">{words.ui.goneGuide}</p>
+        <FieldBox label={`${words.goneOn}${words.ui.optional}`} hint={words.ui.goneOnHint}>
+          <TextInput type="date" max={props.draft.observedOn} value={props.draft.goneOn} onInput={(event) => set({ goneOn: event.currentTarget.value })} />
+        </FieldBox>
       </Show>
 
       <SourceFields config={props.config} source={props.draft.source} onChange={(source) => set({ source })} />
