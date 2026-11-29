@@ -251,6 +251,10 @@ describe("the order brokers' names are offered in", () => {
 })
 
 describe("what a parlor's reports are called", () => {
+  test("a correction is called by the rates it tells", () => {
+    expect(parlorWords.observations.amend).toBe("料金と交換率を知らせる")
+  })
+
   test("a closing is called one", () => {
     expect(parlorWords.observations.gone).toBe("閉店を知らせる")
   })
