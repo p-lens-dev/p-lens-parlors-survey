@@ -244,7 +244,7 @@ const TIERS: Field = {
   kind: {
     type: "rows",
     maxCount: CORNERS.length,
-    add: "レート・コーナーを行追加",
+    add: "遊技コーナーを行追加",
     tucks: { replay: { add: "再プレイ手数料を追加", away: "再プレイ手数料をやめる" }, cap: { add: "再プレイ上限を追加", away: "再プレイ上限をやめる" }, share: { add: "持玉共有（分割）を追加", away: "持玉共有（分割）をやめる" } },
     columns: [
       { key: "corner", label: "遊技コーナー", kind: { type: "choice", options: CORNER_OPTIONS, breaks: CORNER_BREAKS }, required: true, fills: Object.fromEntries(CORNERS.map((corner) => [corner.label, { rental: String(corner.rental) }] as const)) },
