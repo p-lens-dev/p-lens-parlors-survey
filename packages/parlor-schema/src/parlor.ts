@@ -247,7 +247,7 @@ const TIERS: Field = {
     add: "レート・コーナーを行追加",
     tucks: { replay: { add: "再プレイ手数料を追加", away: "再プレイ手数料をやめる" }, cap: { add: "再プレイ上限を追加", away: "再プレイ上限をやめる" }, share: { add: "持玉共有（分割）を追加", away: "持玉共有（分割）をやめる" } },
     columns: [
-      { key: "corner", label: "コーナー", kind: { type: "choice", options: CORNER_OPTIONS, breaks: CORNER_BREAKS }, required: true, fills: Object.fromEntries(CORNERS.map((corner) => [corner.label, { rental: String(corner.rental) }] as const)) },
+      { key: "corner", label: "遊技コーナー", kind: { type: "choice", options: CORNER_OPTIONS, breaks: CORNER_BREAKS }, required: true, fills: Object.fromEntries(CORNERS.map((corner) => [corner.label, { rental: String(corner.rental) }] as const)) },
       { key: "rental", label: "貸し数", kind: { type: "number", min: 1, max: MOST_TOKENS }, required: false, labelBy: { column: "corner", labels: wordsByCorner({ pachinko: "貸玉数", pachislot: "貸メダル数" }) } },
       { key: "replayPaidOut", label: "再プレイ払出", kind: { type: "number", min: 1, max: MOST_TOKENS }, required: false, tucked: "replay" },
       { key: "replayDeducted", label: "再プレイ減数", kind: { type: "number", min: 1, max: MOST_TOKENS }, required: false, tucked: "replay" },
@@ -303,7 +303,7 @@ export const PRIZES: Field = {
     maxCount: 24,
     add: "交換率を行追加",
     columns: [
-      { key: "corner", label: "コーナー", kind: { type: "choice", options: CORNER_OPTIONS, breaks: CORNER_BREAKS }, required: true },
+      { key: "corner", label: "遊技コーナー", kind: { type: "choice", options: CORNER_OPTIONS, breaks: CORNER_BREAKS }, required: true },
       { key: "tokens", label: "必要な交換数", kind: { type: "number", min: 1, max: MOST_TOKENS }, required: false, labelBy: { column: "corner", labels: wordsByCorner({ pachinko: "必要な玉数", pachislot: "必要なメダル数" }) }, placeholderBy: tokensAtPar },
       { key: "name", label: "景品の名前", kind: { type: "choice", options: PRIZE_NAMES, shown: PRIZE_SHOWN }, required: true, initial: "大", fills: PRIZE_YEN },
       { key: "yen", label: "交換所で受け取った額", kind: { type: "number", min: 1, max: MOST_YEN, unit: "円" }, required: false },
