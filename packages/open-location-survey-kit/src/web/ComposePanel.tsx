@@ -8,7 +8,7 @@ import { Button, Check, CloseButton, FieldBox, FieldGroup, inputClass, TextInput
 import { OfferedInput } from "./OfferedInput"
 import type { Offers } from "./offered"
 import { createDebounced } from "./debounce"
-import { dayAfter, emptyValue, listedValue, newRow, readingWritten, rowAfter, rowSettled, type Draft, type DraftValue, type RowDraft } from "./draft"
+import { dayAfter, emptyValue, listedValue, newRow, readingFor, readingWritten, rowAfter, rowSettled, type Draft, type DraftValue, type RowDraft } from "./draft"
 import { loadReader } from "./reading"
 import { Turnstile } from "./Turnstile"
 
@@ -356,14 +356,17 @@ const AskedGroup = (props: {
 
 /**
  * Each reading the form reads from another field, written in once that
- * field's text has stood still (`readingWritten`). The reader is loaded the
+ * field's text has stood still (`readingWritten`), and left alone where the
+ * text has changed again by the time the reader is ready. The reader is loaded the
  * first time there is a text to read; a survey with no model, or one that
  * cannot be loaded, leaves the readings to be typed.
  */
 const createReadings = (config: SurveyConfig, draft: () => Draft, setValue: (key: string, value: DraftValue) => void): void => {
   const model = config.readingModel
   if (model === undefined) return
-  const textOf = (key: string): string => ((value) => (typeof value === "string" ? value : ""))(draft().values[key])
+  const asText = (value: DraftValue | undefined): string => (typeof value === "string" ? value : "")
+  const textOf = (key: string): string => asText(draft().values[key])
+  const listedOf = (key: string): string => asText(config.schema.fields.filter((field) => field.key === key).map((field) => listedValue(draft(), field))[0])
   config.schema.fields.forEach((field) => {
     const from = field.kind.type === "kana" ? field.kind.readsFrom : undefined
     if (from === undefined) return
@@ -376,7 +379,9 @@ const createReadings = (config: SurveyConfig, draft: () => Draft, setValue: (key
           if (text.trim() === "") return
           void loadReader(model).then((reader) => {
             if (!reader.ok) return console.warn(reader.error)
-            const written = readingWritten(reader.value(text), textOf(field.key), writtenBefore())
+            if (textOf(from) !== text) return
+            const listed = { text: listedOf(from), reading: listedOf(field.key) }
+            const written = readingWritten(readingFor(text, listed, reader.value), textOf(field.key), writtenBefore(), listed.reading)
             if (written === undefined) return
             setWrittenBefore(written)
             setValue(field.key, written)

@@ -32,14 +32,18 @@ const asDraftValue = (value: AttributeValue | undefined): DraftValue | undefined
 
 /**
  * What a reading read from a text writes into its field: what was read,
- * where the field is empty or still holds what the reader wrote there
- * last — never over what a person typed. A reading with anything but kana
- * in it, a word the reader could not read, writes nothing.
+ * where the field is empty, still holds what the reader wrote there last or
+ * is as the list has it — never over what a person typed. A reading with
+ * anything but kana in it, a word the reader could not read, writes nothing.
  */
-export const readingWritten = (read: string, current: string, writtenBefore: string | undefined): string | undefined => {
+export const readingWritten = (read: string, current: string, writtenBefore: string | undefined, listed: string): string | undefined => {
   const reading = kanaOf(read)
-  return /^[ぁ-ゖー]+$/.test(reading) && (current.trim() === "" || current === writtenBefore) && current !== reading ? reading : undefined
+  return /^[ぁ-ゖー]+$/.test(reading) && (current.trim() === "" || current === writtenBefore || current === listed) && current !== reading ? reading : undefined
 }
+
+/** A text's reading: the list's own where the text is as the list has it, so a text put back puts its reading back, and otherwise what the reader reads. */
+export const readingFor = (text: string, listed: { readonly text: string; readonly reading: string }, read: (text: string) => string): string =>
+  text === listed.text && listed.reading !== "" ? listed.reading : read(text)
 
 /** A field's value as the form holds it before anything is typed: a table opens with one row added, for the first to be typed straight in. */
 export const emptyValue = (field: Field): DraftValue => (field.kind.type === "flag" ? false : field.kind.type === "rows" ? [newRow(field.kind.columns)] : "")

@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test"
 import type { ListedSubject } from "../src/core/listed"
 import { readEnvelope } from "../src/core/observation"
 import { columnLabel, columnPlaceholder, type Column, type Field } from "../src/core/schema"
-import { dayAfter, draftFor, envelopeOf, listedValue, localDay, needsPosition, newRow, readingWritten, rowAfter, rowSettled } from "../src/web/draft"
+import { dayAfter, draftFor, envelopeOf, listedValue, localDay, needsPosition, newRow, readingFor, readingWritten, rowAfter, rowSettled } from "../src/web/draft"
 import { copyrightIn, repositoryPage } from "../src/vite/credits"
 import { clampSize } from "../src/web/frame/resize"
 import { blocksOfMarkdown } from "../src/web/markdown"
@@ -148,12 +148,21 @@ describe("drafts", () => {
   })
 
   test("a reading read from a text is written into a reading left empty or still holding what the reader wrote last, never over what was typed, and only in kana", () => {
-    expect(readingWritten("うめだえき", "", undefined)).toBe("うめだえき")
-    expect(readingWritten("ウメダエキ", "", undefined)).toBe("うめだえき")
-    expect(readingWritten("うめだえきまえ", "うめだえき", "うめだえき")).toBe("うめだえきまえ")
-    expect(readingWritten("うめだえきまえ", "うめだ", "うめだえき")).toBeUndefined()
-    expect(readingWritten("AEDうめだ", "", undefined)).toBeUndefined()
-    expect(readingWritten("うめだえき", "うめだえき", "うめだえき")).toBeUndefined()
+    expect(readingWritten("うめだえき", "", undefined, "")).toBe("うめだえき")
+    expect(readingWritten("ウメダエキ", "", undefined, "")).toBe("うめだえき")
+    expect(readingWritten("うめだえきまえ", "うめだえき", "うめだえき", "")).toBe("うめだえきまえ")
+    expect(readingWritten("うめだえきまえ", "うめだ", "うめだえき", "")).toBeUndefined()
+    expect(readingWritten("AEDうめだ", "", undefined, "")).toBeUndefined()
+    expect(readingWritten("うめだえき", "うめだえき", "うめだえき", "")).toBeUndefined()
+  })
+
+  test("a reading as the list has it follows its text, one a person typed does not, and a text put back puts its reading back", () => {
+    const listed = { text: "梅田駅", reading: "うめだえき" }
+    const read = (text: string): string => (text === "梅田駅前" ? "うめだえきまえ" : "ばいでんえき")
+    expect(readingWritten(readingFor("梅田駅前", listed, read), "うめだえき", undefined, listed.reading)).toBe("うめだえきまえ")
+    expect(readingWritten(readingFor("梅田駅前", listed, read), "うめだ", undefined, listed.reading)).toBeUndefined()
+    expect(readingWritten(readingFor("梅田駅", listed, read), "うめだえきまえ", "うめだえきまえ", listed.reading)).toBe("うめだえき")
+    expect(readingWritten(readingFor("梅田駅", listed, read), "うめだえき", "うめだえきまえ", listed.reading)).toBeUndefined()
   })
 
   test("a cell shows the placeholder its row calls for, or the column's own", () => {
