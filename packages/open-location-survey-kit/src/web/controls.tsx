@@ -1,9 +1,10 @@
 import { splitProps, type JSX } from "solid-js"
 
-type ButtonTone = "primary" | "secondary" | "danger" | "outline"
+export type ButtonTone = "primary" | "invite" | "secondary" | "danger" | "outline"
 
 const TONES: Readonly<Record<ButtonTone, string>> = {
   primary: "bg-accent text-accent-contrast hover:bg-accent-hover",
+  invite: "bg-invite text-invite-contrast hover:bg-invite-hover",
   secondary: "bg-surface-3 text-text-primary hover:bg-surface-0",
   danger: "bg-surface-3 text-negative hover:bg-surface-0",
   outline: "border border-accent text-accent hover:bg-surface-3",

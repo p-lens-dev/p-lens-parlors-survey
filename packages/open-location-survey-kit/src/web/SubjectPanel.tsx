@@ -3,13 +3,28 @@ import { For, Show, type JSX } from "solid-js"
 import type { ListedSubject } from "../core/listed"
 import type { ObservationKind } from "../core/schema"
 import type { SurveyConfig } from "./config"
-import { Button } from "./controls"
+import { Button, type ButtonTone } from "./controls"
 import { reportsOn } from "./place"
 
 /** A link as the list gives it, only when it is a web address: the list is read from elsewhere, and a link is followed by whoever presses it. */
 const webAddressOf = (link: string | undefined): string | undefined => (link !== undefined && /^https?:\/\//i.test(link) ? link : undefined)
 
-/** A listed thing, and what can be told about it: the position it lacks stands out, and one it has does not. */
+/** How a report's button looks: what is most wanted of the thing stands out, its position while it has none and the rest of it once it has. */
+const toneOf = (kind: ObservationKind, subject: ListedSubject): ButtonTone => {
+  switch (kind) {
+    case "locate":
+      return "primary"
+    case "amend":
+      return subject.position === undefined ? "secondary" : "invite"
+    case "gone":
+      return "danger"
+    case "add":
+    case "correct":
+      return "secondary"
+  }
+}
+
+/** A listed thing, and what can be told about it. */
 export const SubjectPanel = (props: {
   readonly config: SurveyConfig
   readonly subject: ListedSubject
@@ -44,7 +59,7 @@ export const SubjectPanel = (props: {
       <div class="flex flex-col gap-2">
         <For each={reportsOn(props.subject, props.config.schema)}>
           {(kind) => (
-            <Button tone={kind === "locate" ? "primary" : kind === "gone" ? "danger" : "secondary"} onClick={() => props.onReport(kind)}>
+            <Button tone={toneOf(kind, props.subject)} onClick={() => props.onReport(kind)}>
               {words.observations[kind]}
             </Button>
           )}
