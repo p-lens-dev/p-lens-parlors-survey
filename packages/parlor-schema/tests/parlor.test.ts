@@ -147,6 +147,11 @@ describe("parlorSchema", () => {
     expect(parlorSchema.asks).toEqual({ identity: { ask: "店名や住所の変更報告", away: "店名や住所の変更をやめる" } })
   })
 
+  test("heads the corners 料金 and the prizes 交換率", () => {
+    const labelled = (key: string) => parlorSchema.fields.find((field) => field.key === key)?.label
+    expect([labelled("tiers"), labelled("prizes")]).toEqual(["料金", "交換率"])
+  })
+
   test("takes a report of a day up to half a year ahead: a change posted before it comes", () => {
     expect(parlorSchema.observedAhead).toBe(183)
   })

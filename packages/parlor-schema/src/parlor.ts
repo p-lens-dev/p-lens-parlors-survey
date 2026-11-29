@@ -239,7 +239,7 @@ const CORNER_OPTIONS = CORNERS.map((corner) => corner.label)
  */
 const TIERS: Field = {
   key: "tiers",
-  label: "コーナーとレート",
+  label: "料金",
   hint: "分かるコーナーだけで構いません。貸し数は 1,000 円あたりで、ふつうの数が入ります。違うときだけ直してください。再プレイ上限は 1 日に再プレイできる数です。持玉共有（分割）は、連れの人と持玉を分け合えるかです。これから変わると掲示されている内容なら、下の「確認した日」に変わる日（半年先まで）を入れてください",
   kind: {
     type: "rows",
@@ -296,8 +296,8 @@ const PRIZE_SHOWN = Object.fromEntries(PRIZE_NAMES.map((name) => [name, `${name}
  */
 export const PRIZES: Field = {
   key: "prizes",
-  label: "特殊景品",
-  hint: "景品の種類ごとに 1 行。景品を選ぶと、交換所で受け取る額がふつうの額で入ります。違うときだけ直してください。確かめずにそのまま公開の記録に載ります",
+  label: "交換率",
+  hint: "景品と必要な交換数、交換所で受け取った額を、景品ごとに 1 行で入れてください。交換率は運営が計算します。受け取った額にはふつうの額が入るので、違うときだけ直してください。入力した内容は、確かめずにそのまま公開の記録に載ります",
   kind: {
     type: "rows",
     maxCount: 24,
