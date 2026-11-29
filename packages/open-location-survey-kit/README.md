@@ -65,7 +65,9 @@ columns, each a `text`, a `choice` or a `number`), and `photo` — declarable no
 somewhere to keep photos.
 
 Reports: `add` (a thing missing from the list), `locate` (where a listed thing
-is), `gone` (a listed thing no longer there), `amend` (a correction).
+is), `correct` (the list has its position or name wrong: a position, the
+`askedInCorrection` fields, or both), `gone` (a listed thing no longer there),
+`amend` (a correction).
 
 `isForbidden` and `looksLikePlaceholder` help a schema's `refine` turn away
 junk in free text.

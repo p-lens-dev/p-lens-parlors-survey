@@ -46,7 +46,7 @@ export const aedSchema: SurveySchema = {
 
 項目の種類：`text`、`kana`（読み。ひらがなで持つ。ページによみのモデルがあれば、`readsFrom` が指す欄から読んで埋める）、`choice`、`words`、`number`、`flag`、`rows`（行を足していける表。どの行も同じ列で、列は `text`・`choice`・`number`）、`photo`。`photo` は宣言だけできます。キットに写真の置き場所ができるまで、写真の付いた報告は断ります。
 
-報告の種類：`add`（一覧にないもの）、`locate`（一覧にあるものの座標）、`gone`（一覧にあるものがなくなった）、`amend`（訂正）。
+報告の種類：`add`（一覧にないもの）、`locate`（一覧にあるものの座標）、`correct`（一覧にある座標や名前の間違い。座標、`askedInCorrection` の項目、またはその両方）、`gone`（一覧にあるものがなくなった）、`amend`（訂正）。
 
 `isForbidden` と `looksLikePlaceholder` は、スキーマの `refine` が自由記述のゴミを断るのに使えます。
 

@@ -181,8 +181,9 @@ else.
 The App ID and the installation id are not secrets. They go in
 `apps/api/wrangler.jsonc` as `GITHUB_APP_ID` and `GITHUB_INSTALLATION_ID`.
 
-Make the labels `survey`, `parlor`, `add`, `locate`, `gone` and `amend` on the
-parlor list's repository.
+Make the labels `survey`, `parlor`, `add`, `locate`, `correct`, `gone` and
+`amend` on the parlor list's repository. `correct` (住所や座標の間違い報告) is a
+report a person holds against the list before it is merged.
 
 To keep what was seen at brokers in p-lens-brokers, **a second App** is made.
 It adds to a file, so it is kept apart from the App that only files issues, and

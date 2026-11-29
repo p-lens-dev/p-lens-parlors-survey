@@ -109,7 +109,7 @@ Cloudflare の設定（Workers ＞ このリポジトリを接続）
 
 App ID とインストールの ID は秘密ではありません。`apps/api/wrangler.jsonc` の `GITHUB_APP_ID` と `GITHUB_INSTALLATION_ID` に書きます。
 
-店舗一覧のリポジトリには、ラベル `survey`、`parlor`、`add`、`locate`、`gone`、`amend` を作っておきます。
+店舗一覧のリポジトリには、ラベル `survey`、`parlor`、`add`、`locate`、`correct`、`gone`、`amend` を作っておきます。`correct`（住所や座標の間違い報告）は、一覧とどちらが正しいかを人が確かめてから取り込む報告です。
 
 交換所での観測を p-lens-brokers に載せるには、**もうひとつ別の App** を作ります。こちらはファイルを書き足すので、issue を建てるだけの App とは分け、p-lens-brokers だけに入れます。
 
