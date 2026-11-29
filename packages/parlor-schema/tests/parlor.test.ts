@@ -5,6 +5,7 @@ import type { Submission, SurveyRecord } from "open-location-survey-kit"
 
 import { divideReport, observationLines } from "../src/broker"
 import { brokerOrder, parlorSchema } from "../src/parlor"
+import { parlorWords } from "../src/words"
 
 const PARLOR = { name: "マルハン上小田井駅前店", reading: "マルハンカミオタイエキマエテン", prefecture: "愛知県", address: "愛知県名古屋市西区貴生町68番地", keywords: ["上小田井マルハン"] }
 
@@ -246,5 +247,11 @@ describe("a report that says what a prize takes or came to", () => {
 describe("the order brokers' names are offered in", () => {
   test("puts a name opening with its legal form in brackets first", () => {
     expect(["関西三本珈琲(株)", "(一社)全国流通商適正化協会", "（株）東西", "あおば"].toSorted(brokerOrder)).toEqual(["(一社)全国流通商適正化協会", "（株）東西", "あおば", "関西三本珈琲(株)"])
+  })
+})
+
+describe("what a parlor's reports are called", () => {
+  test("a closing is called one", () => {
+    expect(parlorWords.observations.gone).toBe("閉店を知らせる")
   })
 })

@@ -1,7 +1,7 @@
 import readingModel from "@p-lens-survey/parlor-reading/model.bin?url"
-import { brokerOrder, parlorSchema } from "@p-lens-survey/parlor-schema"
+import { brokerOrder, parlorSchema, parlorWords } from "@p-lens-survey/parlor-schema"
 import { render } from "solid-js/web"
-import { GSI_PALE, japanese, type ListedSubject } from "open-location-survey-kit"
+import { GSI_PALE, type ListedSubject } from "open-location-survey-kit"
 import { SurveyApp, type SurveyConfig, type TakenReport } from "open-location-survey-kit/web"
 import "open-location-survey-kit/web/theme.css"
 
@@ -45,7 +45,7 @@ const callerOrigins = (import.meta.env.VITE_CALLER_ORIGINS ?? "")
 
 const config: SurveyConfig = {
   schema: parlorSchema,
-  words: japanese,
+  words: parlorWords,
   branding: { ...branding, privacy },
   listBase: import.meta.env.VITE_LIST_URL,
   listFiles: ["parlors.jsonl", "unplaced.jsonl"],

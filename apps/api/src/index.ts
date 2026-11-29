@@ -1,4 +1,4 @@
-import { brokerSchema, divideReport, observationLines, parlorSchema } from "@p-lens-survey/parlor-schema"
+import { brokerSchema, divideReport, observationLines, parlorSchema, parlorWords } from "@p-lens-survey/parlor-schema"
 import { GSI_PALE, GSI_PHOTO, GSI_STANDARD, issueOf, japanese } from "open-location-survey-kit"
 import { githubAppLineSink, githubAppSink, surveyWorker, type Challenge, type GitHubAppConfig, type RecordSink } from "open-location-survey-kit/server"
 
@@ -77,7 +77,7 @@ export default surveyWorker<Env>((env) => {
   const brokersApp = brokersAppOf(env)
   return {
     schema: parlorSchema,
-    words: japanese,
+    words: parlorWords,
     basemaps: [GSI_PALE.id, GSI_STANDARD.id, GSI_PHOTO.id],
     list: listBase === undefined ? undefined : { base: listBase, files: ["parlors.jsonl", "unplaced.jsonl"] },
     sink: configured ? githubAppSink({ appId: env.GITHUB_APP_ID, installationId: env.GITHUB_INSTALLATION_ID, privateKey, repo: env.GITHUB_REPO }, fetch, nowSeconds) : undefined,
