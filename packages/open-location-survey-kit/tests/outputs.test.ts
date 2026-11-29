@@ -19,6 +19,24 @@ const gone: SurveyRecord = recordOf("0192f0a0-0000-7000-8000-000000000002", "aed
   provenance: { ...provenance, source: { kind: "other" } },
 })
 
+const corrected = (position: Extract<SurveyRecord["observation"], { readonly kind: "correct" }>["position"]): SurveyRecord =>
+  recordOf("0192f0a0-0000-7000-8000-000000000005", "aed", "2026-10-05T09:00:00.000Z", { observation: { kind: "correct", subject: { id: "node/1", name: "梅田駅" }, position, attributes: { name: "大阪梅田駅" } }, provenance })
+
+describe("a report that the list has a thing wrong", () => {
+  test("is filed under a label of its own, with what it says and the map where it places the thing", () => {
+    const issue = issueOf(corrected({ latitude: 34.7, longitude: 135.5, method: "gps", basemap: undefined }), aedSchema, japanese)
+    expect(issue.labels).toEqual(["survey", "aed", "correct"])
+    expect(issue.title).toBe("[訂正] 梅田駅")
+    expect(issue.body).toContain("大阪梅田駅")
+    expect(issue.body).toContain("```geojson")
+  })
+
+  test("has no map and no geometry where it gives no position", () => {
+    expect(issueOf(corrected(undefined), aedSchema, japanese).body).not.toContain("```geojson")
+    expect(featureOf(corrected(undefined)).geometry).toBeNull()
+  })
+})
+
 describe("recordOf", () => {
   test("gives every record the CC0 licence", () => {
     expect(added.license).toBe("CC0-1.0")

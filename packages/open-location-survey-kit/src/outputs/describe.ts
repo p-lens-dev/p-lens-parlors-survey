@@ -43,6 +43,7 @@ export const subjectName = (observation: Observation, schema: SurveySchema): str
     case "add":
       return valueText(observation.attributes[schema.nameField] ?? "")
     case "locate":
+    case "correct":
     case "gone":
     case "amend":
       return observation.subject.name
@@ -55,6 +56,12 @@ const observationLines = (observation: Observation, schema: SurveySchema, words:
       return [...attributeLines(observation.attributes, schema), [words.position, positionText(observation.position, words)]]
     case "locate":
       return [[words.subject, `${observation.subject.name}（${observation.subject.id}）`], [words.position, positionText(observation.position, words)]]
+    case "correct":
+      return [
+        [words.subject, `${observation.subject.name}（${observation.subject.id}）`],
+        ...(observation.position === undefined ? [] : [[words.position, positionText(observation.position, words)] as const]),
+        ...attributeLines(observation.attributes, schema),
+      ]
     case "gone":
       return [[words.subject, `${observation.subject.name}（${observation.subject.id}）`]]
     case "amend":

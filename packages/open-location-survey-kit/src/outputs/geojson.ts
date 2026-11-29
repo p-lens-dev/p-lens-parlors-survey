@@ -1,5 +1,6 @@
 import type { Feature, FeatureCollection, Point } from "geojson"
 
+import { placedBy } from "../core/observation"
 import type { SurveyRecord } from "./record"
 
 /**
@@ -8,7 +9,7 @@ import type { SurveyRecord } from "./record"
  * carry the whole record, its licence and provenance included.
  */
 export const featureOf = (record: SurveyRecord): Feature<Point | null> => {
-  const position = record.observation.kind === "add" || record.observation.kind === "locate" ? record.observation.position : undefined
+  const position = placedBy(record.observation)
   return {
     type: "Feature",
     id: record.id,
@@ -40,7 +41,7 @@ const rounded = (degrees: number): number => Math.round(degrees * 1e6) / 1e6
  * This is for the eye. The record itself is `featureOf`.
  */
 export const surroundingsOf = (record: SurveyRecord): FeatureCollection | undefined => {
-  const position = record.observation.kind === "add" || record.observation.kind === "locate" ? record.observation.position : undefined
+  const position = placedBy(record.observation)
   if (position === undefined) return undefined
   const north = SURROUNDINGS_METRES / METRES_PER_DEGREE
   const east = north / Math.cos((position.latitude * Math.PI) / 180)

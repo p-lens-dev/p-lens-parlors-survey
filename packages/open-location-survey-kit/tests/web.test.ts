@@ -12,7 +12,7 @@ import { keptStands } from "../src/web/list"
 import { narrowOffered, valuesOfJsonl } from "../src/web/offered"
 import { addressOf, findOf, paneOf, parentOf, placeOf, showingOf, type Place } from "../src/web/place"
 import { comparable, searchSubjects } from "../src/web/search"
-import { aedSchema, CONTRIBUTOR, JUDGING } from "./fixtures"
+import { aedSchema, CONTRIBUTOR, correctedSchema, JUDGING } from "./fixtures"
 
 const subject = (id: string, name: string, attributes: Record<string, string | readonly string[]> = {}, position?: { latitude: number; longitude: number }): ListedSubject => ({
   id,
@@ -39,6 +39,17 @@ describe("drafts", () => {
   test("a new thing and a placing need a position; a disappearance does not", () => {
     expect(needsPosition(draftFor(aedSchema, "add", undefined, "2026-10-05"))).toBe(true)
     expect(needsPosition(draftFor(aedSchema, "gone", subject("1", "x"), "2026-10-05"))).toBe(false)
+  })
+
+  test("what a thing is known by is corrected with its position, and the rest apart", () => {
+    const listed = subject("node/1", "梅田駅", { access: "24時間" }, { latitude: 34.7, longitude: 135.5 })
+    const sent = (kind: "correct" | "amend") => {
+      const draft = { ...draftFor(correctedSchema, kind, listed, "2026-10-04"), cc0: true, notCopied: true }
+      const read = readEnvelope(envelopeOf(correctedSchema, { ...draft, values: { ...draft.values, name: "大阪梅田駅", access: "営業時間内" } }, CONTRIBUTOR, undefined), { ...JUDGING, schema: correctedSchema })
+      return read.ok ? read.value.submission.observation : read.error
+    }
+    expect(sent("correct")).toEqual({ kind: "correct", subject: { id: "node/1", name: "梅田駅" }, position: undefined, attributes: { name: "大阪梅田駅" } } as never)
+    expect(sent("amend")).toEqual({ kind: "amend", subject: { id: "node/1", name: "梅田駅" }, attributes: { access: "営業時間内" } } as never)
   })
 
   test("a new thing's draft becomes a report the server takes", () => {

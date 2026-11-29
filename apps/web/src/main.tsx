@@ -31,6 +31,7 @@ const answerOf = (taken: TakenReport): Readonly<Record<string, string>> => {
       return { submission: taken.id, name: typed(taken, "name"), prefecture: typed(taken, "prefecture") }
     case "locate":
       return taken.subject === undefined ? {} : { submission: taken.id, name: taken.subject.name, prefecture: text(taken.subject, "prefecture") }
+    case "correct":
     case "gone":
     case "amend":
       return {}

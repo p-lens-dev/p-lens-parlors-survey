@@ -14,6 +14,9 @@ export interface Position {
   readonly basemap: string | undefined
 }
 
+/** Where a report puts what it is about; nothing for one that places nothing. */
+export const placedBy = (observation: Observation): Position | undefined => ("position" in observation ? observation.position : undefined)
+
 /** A thing already on the list, as a report names it. */
 export interface SubjectRef {
   readonly id: string
@@ -22,12 +25,16 @@ export interface SubjectRef {
 
 /**
  * What a person reports: a thing missing from the list, where a listed thing
- * is, that a listed thing is gone, or a correction to it. A report states a
- * fact about the world; turning it into map data is left to mappers.
+ * is, that the list has a listed thing's position or what it is known by
+ * wrong, that a listed thing is gone, or a correction to the rest of it. A
+ * report states a fact about the world; turning it into map data is left to
+ * mappers. A `correct` stands against what the list already says, and is a
+ * kind of its own so that nothing that takes in a first position takes it in.
  */
 export type Observation =
   | { readonly kind: "add"; readonly attributes: Attributes; readonly position: Position }
   | { readonly kind: "locate"; readonly subject: SubjectRef; readonly position: Position }
+  | { readonly kind: "correct"; readonly subject: SubjectRef; readonly position: Position | undefined; readonly attributes: Attributes }
   | { readonly kind: "gone"; readonly subject: SubjectRef }
   | { readonly kind: "amend"; readonly subject: SubjectRef; readonly attributes: Attributes }
 
@@ -154,6 +161,14 @@ const observationOf = (value: unknown, judging: Judging): Result<Observation, re
       const subject = subjectOf(given["subject"])
       const position = positionOf(given["position"], judging.basemaps)
       return subject.ok && position.ok ? Ok({ kind, subject: subject.value, position: position.value }) : Err(failures([subject, position]))
+    }
+    case "correct": {
+      const subject = subjectOf(given["subject"])
+      const position = given["position"] === undefined ? Ok(undefined) : positionOf(given["position"], judging.basemaps)
+      const saysNothing = !isJson(given["attributes"]) || Object.keys(given["attributes"]).length === 0
+      const attributes: Result<Attributes, readonly Problem[]> = saysNothing && given["position"] !== undefined ? Ok({}) : readAttributes(judging.schema, given["attributes"], "correct")
+      if (subject.ok && position.ok && attributes.ok) return Ok({ kind, subject: subject.value, position: position.value, attributes: attributes.value })
+      return Err([...failures([subject, position]), ...(attributes.ok ? [] : attributes.error)])
     }
     case "gone": {
       const subject = subjectOf(given["subject"])

@@ -88,8 +88,8 @@ export interface Words {
 }
 
 export const japanese: Words = {
-  observations: { add: "載っていないものを登録", locate: "座標を知らせる", gone: "なくなったことを知らせる", amend: "内容を直す" },
-  observationTags: { add: "新規", locate: "座標", gone: "消滅", amend: "修正" },
+  observations: { add: "載っていないものを登録", locate: "座標を知らせる", correct: "名前や座標の間違い報告", gone: "なくなったことを知らせる", amend: "内容を直す" },
+  observationTags: { add: "新規", locate: "座標", correct: "訂正", gone: "消滅", amend: "修正" },
   sources: { onSite: "現地で確認した", publication: "運営者の公式サイトで確認した", other: "その他の方法で知った" },
   sourceHint: "Google マップなどの地図サービスや、公式を除くほかのサイト・データベースは出典にできません。",
   position: "座標",

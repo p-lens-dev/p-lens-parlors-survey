@@ -1,6 +1,6 @@
 import type { ListedSubject } from "../core/listed"
 import type { Position, Source } from "../core/observation"
-import { kanaOf, type AttributeValue, type Column, type Field, type ObservationKind, type Row, type SurveySchema } from "../core/schema"
+import { correctableFields, kanaOf, type AttributeValue, type Column, type Field, type ObservationKind, type Row, type SurveySchema } from "../core/schema"
 
 /** A row of a table as the form holds it: what was typed in each cell, by its column. */
 export type RowDraft = Readonly<Record<string, string>>
@@ -108,12 +108,15 @@ const sentRow = (columns: readonly Column[], row: RowDraft): Readonly<Record<str
 /** A field's value as the list has it on the thing a report concerns, as the form holds it. */
 export const listedValue = (draft: Draft, field: Field): DraftValue => asDraftValue(draft.subject?.attributes[field.key]) ?? emptyValue(field)
 
+/** Whether a report begins from what the list says, to be changed. */
+const startsFromList = (kind: ObservationKind): boolean => kind === "amend" || kind === "correct"
+
 /** A report to start from: a correction begins from what the list says. */
 export const draftFor = (schema: SurveySchema, kind: ObservationKind, subject: ListedSubject | undefined, today: string): Draft => ({
   kind,
   subject,
   values: Object.fromEntries(
-    schema.fields.map((field) => [field.key, (kind === "amend" ? asDraftValue(subject?.attributes[field.key]) : undefined) ?? emptyValue(field)] as const),
+    schema.fields.map((field) => [field.key, (startsFromList(kind) ? asDraftValue(subject?.attributes[field.key]) : undefined) ?? emptyValue(field)] as const),
   ),
   position: undefined,
   source: { kind: "on-site" },
@@ -159,8 +162,8 @@ const attributesOf = (draft: Draft, fields: readonly Field[]): Record<string, un
   )
 
 /** Only what a correction changes is sent: a field left as the list has it says nothing. */
-const changedFields = (schema: SurveySchema, draft: Draft): readonly Field[] =>
-  schema.fields.filter((field) => field.amendable && JSON.stringify(asDraftValue(draft.subject?.attributes[field.key])) !== JSON.stringify(draft.values[field.key]))
+const changedFields = (schema: SurveySchema, draft: Draft, kind: "amend" | "correct"): readonly Field[] =>
+  correctableFields(schema, kind).filter((field) => JSON.stringify(asDraftValue(draft.subject?.attributes[field.key])) !== JSON.stringify(draft.values[field.key]))
 
 const subjectRef = (draft: Draft) => ({ id: draft.subject?.id ?? "", name: draft.subject?.name ?? "" })
 
@@ -170,10 +173,12 @@ const observationOf = (schema: SurveySchema, draft: Draft): unknown => {
       return { kind: "add", attributes: attributesOf(draft, schema.fields), position: draft.position }
     case "locate":
       return { kind: "locate", subject: subjectRef(draft), position: draft.position }
+    case "correct":
+      return { kind: "correct", subject: subjectRef(draft), position: draft.position, attributes: attributesOf(draft, changedFields(schema, draft, "correct")) }
     case "gone":
       return { kind: "gone", subject: subjectRef(draft) }
     case "amend":
-      return { kind: "amend", subject: subjectRef(draft), attributes: attributesOf(draft, changedFields(schema, draft)) }
+      return { kind: "amend", subject: subjectRef(draft), attributes: attributesOf(draft, changedFields(schema, draft, "amend")) }
   }
 }
 

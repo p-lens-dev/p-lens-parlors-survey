@@ -114,7 +114,8 @@ export interface Field {
   /**
    * In a correction, shown as the list has it under the thing's name and
    * corrected only when asked for, with the other fields of its group: a
-   * key of the schema's `asks`.
+   * key of the schema's `asks`. A survey that takes `correct` asks for it
+   * there, and `amend` leaves it as it is.
    */
   readonly askedInCorrection?: string
 }
@@ -126,7 +127,7 @@ export interface Problem {
 }
 
 /** The kinds of report a survey takes about the things it surveys. */
-export type ObservationKind = "add" | "locate" | "gone" | "amend"
+export type ObservationKind = "add" | "locate" | "correct" | "gone" | "amend"
 
 /**
  * What a survey collects: the fields of one kind of thing, which reports it
@@ -247,23 +248,42 @@ const valueOf = (field: Field, sent: unknown): Result<AttributeValue, Problem> =
 }
 
 /**
+ * The fields a report about a listed thing may correct. A survey that takes
+ * `correct` has the fields asked for only when asked to corrected there, and
+ * the rest in `amend`; one that does not has them all in `amend`.
+ */
+export const correctableFields = (schema: SurveySchema, kind: "amend" | "correct"): readonly Field[] =>
+  schema.fields.filter((field) => field.amendable && kind === (field.askedInCorrection !== undefined && schema.observations.includes("correct") ? "correct" : "amend"))
+
+/** The fields read from a report. An `amend` may still name every field open to correction: a page opened before a survey took `correct` sends them there. */
+const fieldsRead = (schema: SurveySchema, kind: "add" | "amend" | "correct"): readonly Field[] => {
+  switch (kind) {
+    case "add":
+      return schema.fields
+    case "amend":
+      return schema.fields.filter((field) => field.amendable)
+    case "correct":
+      return correctableFields(schema, kind)
+  }
+}
+
+/**
  * Attributes as sent, read field by field against the schema, then by its
  * domain rules: every problem, or the attributes as the survey keeps them.
  * A new thing needs its required fields; a correction needs at least one
- * correctable field and takes nothing else. Unknown keys are dropped, and
- * so is a table left with no row.
+ * correctable field and takes nothing else, as does a `correct` that gives
+ * no position. Unknown keys are dropped, and so is a table left with no row.
  */
-export const readAttributes = (schema: SurveySchema, sent: unknown, kind: "add" | "amend"): Result<Attributes, readonly Problem[]> => {
+export const readAttributes = (schema: SurveySchema, sent: unknown, kind: "add" | "amend" | "correct"): Result<Attributes, readonly Problem[]> => {
   const given = isJson(sent) ? sent : {}
-  const fields = kind === "add" ? schema.fields : schema.fields.filter((field) => field.amendable)
-  const read = fields.map((field) => ({ field, sent: given[field.key] }))
+  const read = fieldsRead(schema, kind).map((field) => ({ field, sent: given[field.key] }))
   const missing: readonly Problem[] = kind === "add" ? read.filter(({ field, sent }) => field.required && isEmpty(sent)).map(({ field }) => ({ field: field.key, reason: "required" })) : []
   const present = read.filter(({ sent }) => !isEmpty(sent))
-  if (kind === "amend" && present.length === 0) return Err([{ field: "attributes", reason: "required" }])
+  if (kind !== "add" && present.length === 0) return Err([{ field: "attributes", reason: "required" }])
   const values = present.map(({ field, sent }) => ({ field, value: valueOf(field, sent) }))
   const problems = [...missing, ...values.flatMap(({ value }) => (value.ok ? [] : [value.error]))]
   if (problems.length > 0) return Err(problems)
   const attributes: Attributes = Object.fromEntries(values.flatMap(({ field, value }) => (value.ok && !isEmpty(value.value) ? [[field.key, value.value] as const] : [])))
-  if (kind === "amend" && Object.keys(attributes).length === 0) return Err([{ field: "attributes", reason: "required" }])
-  return schema.refine === undefined ? Ok(attributes) : schema.refine(attributes, kind)
+  if (kind !== "add" && Object.keys(attributes).length === 0) return Err([{ field: "attributes", reason: "required" }])
+  return schema.refine === undefined ? Ok(attributes) : schema.refine(attributes, kind === "add" ? "add" : "amend")
 }

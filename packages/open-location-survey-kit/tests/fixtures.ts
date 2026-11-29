@@ -17,6 +17,14 @@ export const aedSchema: SurveySchema = {
   ],
 }
 
+/** A survey whose things' names and readings are corrected with their positions, and the rest apart. */
+export const correctedSchema: SurveySchema = {
+  ...aedSchema,
+  observations: ["add", "locate", "correct", "gone", "amend"],
+  asks: { identity: { ask: "名前の変更報告", away: "やめる" } },
+  fields: aedSchema.fields.map((field) => (field.key === "name" || field.key === "reading" ? { ...field, askedInCorrection: "identity" } : field)),
+}
+
 export const CONTRIBUTOR = "0192f0a0-1234-7abc-8def-0123456789ab"
 
 export const TODAY = "2026-10-05"

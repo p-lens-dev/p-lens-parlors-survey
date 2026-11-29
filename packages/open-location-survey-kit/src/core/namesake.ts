@@ -15,9 +15,9 @@ const namesOf = (subject: ListedSubject, schema: SurveySchema): readonly string[
 
 /** The name a report would give a thing, and the listed thing it is about, if any: only a new thing or a correction names one. */
 const namedBy = (observation: Observation, schema: SurveySchema): { readonly name: string; readonly about: string | undefined } | undefined => {
-  if (observation.kind !== "add" && observation.kind !== "amend") return undefined
+  if (observation.kind !== "add" && observation.kind !== "amend" && observation.kind !== "correct") return undefined
   const name = textOf(observation.attributes[schema.nameField])
-  return name === undefined ? undefined : { name, about: observation.kind === "amend" ? observation.subject.id : undefined }
+  return name === undefined ? undefined : { name, about: observation.kind === "add" ? undefined : observation.subject.id }
 }
 
 /**

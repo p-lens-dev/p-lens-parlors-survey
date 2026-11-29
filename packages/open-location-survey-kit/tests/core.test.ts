@@ -7,7 +7,7 @@ import { readEnvelope } from "../src/core/observation"
 import { problemText } from "../src/core/problem-text"
 import { readAttributes, type Field } from "../src/core/schema"
 import { japanese } from "../src/core/words"
-import { ADD, aedSchema, envelope, JUDGING, namedOnceSchema } from "./fixtures"
+import { ADD, aedSchema, correctedSchema, envelope, JUDGING, namedOnceSchema } from "./fixtures"
 
 describe("readAttributes", () => {
   test("reads each field by its kind: text settled, kana in hiragana, words deduplicated", () => {
@@ -93,6 +93,29 @@ describe("readEnvelope", () => {
       const read = readEnvelope(envelope(ADD, {}, consent), JUDGING)
       expect(read.ok ? [] : read.error).toContainEqual({ field: "consent", reason: "required" })
     }
+  })
+
+  describe("a report that the list has a thing wrong", () => {
+    const subject = { id: "node/1", name: "梅田駅" }
+    const position = { latitude: 34.7, longitude: 135.5, method: "gps", basemap: undefined }
+    const correct = (sent: Record<string, unknown>) => readEnvelope(envelope({ kind: "correct", subject, ...sent }), { ...JUDGING, schema: correctedSchema })
+
+    test("gives a position, what the thing is known by, or both", () => {
+      const taken = (sent: Record<string, unknown>) => ((read) => (read.ok ? read.value.submission.observation : read.error))(correct(sent))
+      expect(taken({ position, attributes: {} })).toEqual({ kind: "correct", subject, position, attributes: {} } as never)
+      expect(taken({ attributes: { name: "大阪梅田駅" } })).toEqual({ kind: "correct", subject, position: undefined, attributes: { name: "大阪梅田駅" } } as never)
+      expect(taken({ position, attributes: { name: "大阪梅田駅" } })).toEqual({ kind: "correct", subject, position, attributes: { name: "大阪梅田駅" } } as never)
+    })
+
+    test("is refused saying neither, or only what is corrected apart from the position", () => {
+      const refused = [{ field: "attributes", reason: "required" }]
+      expect(correct({ attributes: {} })).toEqual({ ok: false, error: refused })
+      expect(correct({ attributes: { access: "24時間" } })).toEqual({ ok: false, error: refused })
+    })
+
+    test("is refused with a position that is not one", () => {
+      expect(correct({ position: { latitude: 99, longitude: 0, method: "gps" }, attributes: { name: "大阪梅田駅" } })).toEqual({ ok: false, error: [{ field: "position", reason: "invalid" }] })
+    })
   })
 
   test("refuses a kind the survey does not take", () => {
@@ -201,6 +224,8 @@ describe("nameTaken", () => {
     expect(nameTaken(amend("b", { name: "梅田駅 中央改札" }), namedOnceSchema, listed)).toEqual(taken)
     expect(nameTaken(amend("a", { name: "梅田駅中央改札" }), namedOnceSchema, listed)).toEqual([])
     expect(nameTaken(amend("b", { reading: "なんば" }), namedOnceSchema, listed)).toEqual([])
+    expect(nameTaken({ ...amend("b", { name: "梅田駅 中央改札" }), kind: "correct", position: undefined }, namedOnceSchema, listed)).toEqual(taken)
+    expect(nameTaken({ ...amend("a", { name: "梅田駅中央改札" }), kind: "correct", position: undefined }, namedOnceSchema, listed)).toEqual([])
   })
 
   test("holds nothing against a report about where a thing is or that it is gone, nor in a survey whose names may repeat", () => {
