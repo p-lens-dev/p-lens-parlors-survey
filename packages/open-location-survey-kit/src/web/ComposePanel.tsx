@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal, For, Index, Match, on, Show, Sw
 
 import type { Source } from "../core/observation"
 import { problemText } from "../core/problem-text"
-import { columnLabel, columnPlaceholder, type Column, type Field, type ObservationKind, type Problem } from "../core/schema"
+import { columnLabel, columnPlaceholder, correctableFields, type Column, type Field, type ObservationKind, type Problem } from "../core/schema"
 import type { SurveyConfig } from "./config"
 import { Button, Check, CloseButton, FieldBox, FieldGroup, inputClass, TextInput } from "./controls"
 import { OfferedInput } from "./OfferedInput"
@@ -257,13 +257,30 @@ const TableWithBeside = (props: {
   )
 }
 
-/** The fields a report asks for: every field for a new thing, the correctable ones for a correction. Photos wait for a place to keep them. */
-const fieldsFor = (config: SurveyConfig, kind: ObservationKind): readonly Field[] =>
-  config.schema.fields.filter((field) => field.kind.type !== "photo" && (kind === "add" || (kind === "amend" && field.amendable)))
+/** Every field a kind of report may ask for. */
+const fieldsOf = (config: SurveyConfig, kind: ObservationKind): readonly Field[] => {
+  switch (kind) {
+    case "add":
+      return config.schema.fields
+    case "amend":
+    case "correct":
+      return correctableFields(config.schema, kind)
+    case "locate":
+    case "gone":
+      return []
+  }
+}
+
+/** The fields a report asks for. Photos wait for a place to keep them. */
+const fieldsFor = (config: SurveyConfig, kind: ObservationKind): readonly Field[] => fieldsOf(config, kind).filter((field) => field.kind.type !== "photo")
 
 /** The correctable fields a correction asks for only when asked to, kept apart from the rest of its form. */
 const askedFields = (config: SurveyConfig, kind: ObservationKind): readonly Field[] =>
-  kind === "amend" ? fieldsFor(config, kind).filter((field) => field.askedInCorrection !== undefined) : []
+  kind === "add" ? [] : fieldsFor(config, kind).filter((field) => field.askedInCorrection !== undefined)
+
+/** What tells a listed thing apart under its name, in a report that corrects it: the correctable fields asked for only when asked to, in this report or another. */
+const identifyingFields = (config: SurveyConfig, kind: ObservationKind): readonly Field[] =>
+  kind === "amend" || kind === "correct" ? config.schema.fields.filter((field) => field.amendable && field.askedInCorrection !== undefined && field.key !== config.schema.nameField) : []
 
 /** A part of the form: a field, or a group of fields a correction asks for only when asked to. */
 type FormPart = { readonly type: "field"; readonly field: Field } | { readonly type: "asked"; readonly ask: string; readonly fields: readonly Field[] }
@@ -456,8 +473,12 @@ export const ComposePanel = (props: {
       <div>
         <h2 class="text-lg font-bold text-text-primary">{words.observations[props.draft.kind]}</h2>
         <Show when={props.draft.subject}>{(subject) => <p class="text-sm text-text-secondary">{subject().name}</p>}</Show>
-        <For each={askedFields(props.config, props.draft.kind).filter((field) => field.key !== props.config.schema.nameField)}>{(field) => <Show when={listedText(props.draft, field)}>{(text) => <p class="text-sm text-text-secondary">{text()}</p>}</Show>}</For>
+        <For each={identifyingFields(props.config, props.draft.kind)}>{(field) => <Show when={listedText(props.draft, field)}>{(text) => <p class="text-sm text-text-secondary">{text()}</p>}</Show>}</For>
       </div>
+
+      <Show when={props.draft.kind === "locate" || props.draft.kind === "correct"}>
+        <PositionRow config={props.config} draft={props.draft} onPlace={props.onPlace} />
+      </Show>
 
       <For each={parts()}>
         {(part) => (
@@ -495,7 +516,7 @@ export const ComposePanel = (props: {
         )}
       </For>
 
-      <Show when={props.draft.kind === "add" || props.draft.kind === "locate"}>
+      <Show when={props.draft.kind === "add"}>
         <PositionRow config={props.config} draft={props.draft} onPlace={props.onPlace} />
       </Show>
       <Show when={props.draft.kind === "gone"}>

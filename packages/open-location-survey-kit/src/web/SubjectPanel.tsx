@@ -4,15 +4,12 @@ import type { ListedSubject } from "../core/listed"
 import type { ObservationKind } from "../core/schema"
 import type { SurveyConfig } from "./config"
 import { Button } from "./controls"
-
-/** The reports a listed thing can take, in the order offered: placing first while it has no position. */
-const offered = (config: SurveyConfig, subject: ListedSubject): readonly ObservationKind[] =>
-  (["locate", "amend", "gone"] as const).filter((kind) => config.schema.observations.includes(kind) && (kind !== "locate" || subject.position === undefined))
+import { reportsOn } from "./place"
 
 /** A link as the list gives it, only when it is a web address: the list is read from elsewhere, and a link is followed by whoever presses it. */
 const webAddressOf = (link: string | undefined): string | undefined => (link !== undefined && /^https?:\/\//i.test(link) ? link : undefined)
 
-/** A listed thing, and what can be told about it. */
+/** A listed thing, and what can be told about it: the position it lacks stands out, and one it has does not. */
 export const SubjectPanel = (props: {
   readonly config: SurveyConfig
   readonly subject: ListedSubject
@@ -45,7 +42,7 @@ export const SubjectPanel = (props: {
         )}
       </Show>
       <div class="flex flex-col gap-2">
-        <For each={offered(props.config, props.subject)}>
+        <For each={reportsOn(props.subject, props.config.schema)}>
           {(kind) => (
             <Button tone={kind === "locate" ? "primary" : kind === "gone" ? "danger" : "secondary"} onClick={() => props.onReport(kind)}>
               {words.observations[kind]}

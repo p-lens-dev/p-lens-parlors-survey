@@ -30,7 +30,7 @@ export type Showing =
 /** Where a place is looked at: the list beside, the map in the middle, the detail on the far side, or a page laid over them all. */
 export type Pane = "side" | "main" | "aux" | "page"
 
-const KINDS: readonly ObservationKind[] = ["add", "locate", "gone", "amend"]
+const KINDS: readonly ObservationKind[] = ["add", "locate", "correct", "gone", "amend"]
 
 const queryOf = (entries: Readonly<Record<string, string | undefined>>): string =>
   new URLSearchParams(Object.entries(entries).flatMap(([key, value]) => (value === undefined ? [] : [[key, value]]))).toString()
@@ -126,17 +126,29 @@ export const paneOf = (type: Place["type"]): Pane => {
   }
 }
 
+/**
+ * The reports a listed thing can take, in the order offered: where it is
+ * while it has no position, and what the list has wrong of it once it has.
+ */
+export const reportsOn = (subject: ListedSubject, schema: SurveySchema): readonly ObservationKind[] => {
+  const ofPosition: ObservationKind = subject.position === undefined ? "locate" : "correct"
+  return [ofPosition, "amend" as const, "gone" as const].filter((kind) => schema.observations.includes(kind))
+}
+
+/** The reports that may give a position, each placed on the map. */
+const PLACED: readonly ObservationKind[] = ["add", "locate", "correct"]
+
 const reportable = (kind: ObservationKind, id: string | undefined, subjects: ReadonlyMap<string, ListedSubject>, schema: SurveySchema): { readonly subject: ListedSubject | undefined } | undefined => {
   if (!schema.observations.includes(kind)) return undefined
   if (kind === "add") return id === undefined ? { subject: undefined } : undefined
   const subject = id === undefined ? undefined : subjects.get(id)
-  return subject === undefined ? undefined : { subject }
+  return subject === undefined || !reportsOn(subject, schema).includes(kind) ? undefined : { subject }
 }
 
 /**
  * What a place shows, or nothing when the address names a thing the list does
- * not have or a report the survey does not take. Only a new thing or one
- * waiting for a position is placed on the map.
+ * not have, or a report the survey does not take or the thing is past. Only
+ * a report that may give a position is placed on the map.
  */
 export const showingOf = (place: Place, subjects: ReadonlyMap<string, ListedSubject>, schema: SurveySchema): Showing | undefined => {
   switch (place.type) {
@@ -155,7 +167,7 @@ export const showingOf = (place: Place, subjects: ReadonlyMap<string, ListedSubj
       return found === undefined ? undefined : { type: "report", kind: place.kind, subject: found.subject }
     }
     case "placing": {
-      const found = place.kind === "add" || place.kind === "locate" ? reportable(place.kind, place.id, subjects, schema) : undefined
+      const found = PLACED.includes(place.kind) ? reportable(place.kind, place.id, subjects, schema) : undefined
       return found === undefined ? undefined : { type: "placing", kind: place.kind, subject: found.subject }
     }
   }

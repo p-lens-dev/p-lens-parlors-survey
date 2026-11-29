@@ -125,7 +125,6 @@ export const draftFor = (schema: SurveySchema, kind: ObservationKind, subject: L
   notCopied: false,
 })
 
-export const needsPosition = (draft: Draft): boolean => (draft.kind === "add" || draft.kind === "locate") && draft.position === undefined
 
 /** A form value as the field's kind sends it; blank text sends nothing. */
 const sentValue = (field: Field, value: DraftValue | undefined): unknown => {
@@ -164,6 +163,10 @@ const attributesOf = (draft: Draft, fields: readonly Field[]): Record<string, un
 /** Only what a correction changes is sent: a field left as the list has it says nothing. */
 const changedFields = (schema: SurveySchema, draft: Draft, kind: "amend" | "correct"): readonly Field[] =>
   correctableFields(schema, kind).filter((field) => JSON.stringify(asDraftValue(draft.subject?.attributes[field.key])) !== JSON.stringify(draft.values[field.key]))
+
+/** Whether a report cannot be sent until it is placed: a report of what the list has wrong is, at first, of the position, unless it changes something else. */
+export const needsPosition = (schema: SurveySchema, draft: Draft): boolean =>
+  draft.position === undefined && (draft.kind === "add" || draft.kind === "locate" || (draft.kind === "correct" && Object.keys(attributesOf(draft, changedFields(schema, draft, "correct"))).length === 0))
 
 const subjectRef = (draft: Draft) => ({ id: draft.subject?.id ?? "", name: draft.subject?.name ?? "" })
 

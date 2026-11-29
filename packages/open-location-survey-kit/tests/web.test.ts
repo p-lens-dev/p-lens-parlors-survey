@@ -10,7 +10,7 @@ import { blocksOfMarkdown } from "../src/web/markdown"
 import { answeredAddress, callerAddress, returnAddressOf } from "../src/web/caller"
 import { keptStands } from "../src/web/list"
 import { narrowOffered, valuesOfJsonl } from "../src/web/offered"
-import { addressOf, findOf, paneOf, parentOf, placeOf, showingOf, type Place } from "../src/web/place"
+import { addressOf, findOf, paneOf, parentOf, placeOf, reportsOn, showingOf, type Place } from "../src/web/place"
 import { comparable, searchSubjects } from "../src/web/search"
 import { aedSchema, CONTRIBUTOR, correctedSchema, JUDGING } from "./fixtures"
 
@@ -37,8 +37,14 @@ describe("searchSubjects", () => {
 
 describe("drafts", () => {
   test("a new thing and a placing need a position; a disappearance does not", () => {
-    expect(needsPosition(draftFor(aedSchema, "add", undefined, "2026-10-05"))).toBe(true)
-    expect(needsPosition(draftFor(aedSchema, "gone", subject("1", "x"), "2026-10-05"))).toBe(false)
+    expect(needsPosition(aedSchema, draftFor(aedSchema, "add", undefined, "2026-10-05"))).toBe(true)
+    expect(needsPosition(aedSchema, draftFor(aedSchema, "gone", subject("1", "x"), "2026-10-05"))).toBe(false)
+  })
+
+  test("a report of what the list has wrong needs a position until it changes something else", () => {
+    const draft = draftFor(correctedSchema, "correct", subject("1", "梅田駅"), "2026-10-05")
+    expect(needsPosition(correctedSchema, draft)).toBe(true)
+    expect(needsPosition(correctedSchema, { ...draft, values: { ...draft.values, name: "大阪梅田駅" } })).toBe(false)
   })
 
   test("what a thing is known by is corrected with its position, and the rest apart", () => {
@@ -271,6 +277,18 @@ describe("places", () => {
     expect(showingOf({ type: "subject", id: "node/1" }, subjects, aedSchema)).toEqual({ type: "subject", subject: listed })
     expect(showingOf({ type: "report", kind: "amend", id: "node/1" }, subjects, aedSchema)).toEqual({ type: "report", kind: "amend", subject: listed })
     expect(showingOf({ type: "report", kind: "add", id: undefined }, subjects, aedSchema)).toEqual({ type: "report", kind: "add", subject: undefined })
+  })
+
+  test("a thing with no position is located, and one with a position is corrected", () => {
+    const waiting = subject("a", "梅田駅")
+    const placed = subject("b", "難波駅", {}, { latitude: 34.7, longitude: 135.5 })
+    const both = new Map([waiting, placed].map((each) => [each.id, each] as const))
+    expect(reportsOn(waiting, correctedSchema)).toEqual(["locate", "amend", "gone"])
+    expect(reportsOn(placed, correctedSchema)).toEqual(["correct", "amend", "gone"])
+    expect(reportsOn(placed, aedSchema)).toEqual(["amend", "gone"])
+    expect(showingOf({ type: "placing", kind: "correct", id: "b" }, both, correctedSchema)).toEqual({ type: "placing", kind: "correct", subject: placed })
+    expect(showingOf({ type: "report", kind: "locate", id: "b" }, both, correctedSchema)).toBeUndefined()
+    expect(showingOf({ type: "report", kind: "correct", id: "a" }, both, correctedSchema)).toBeUndefined()
   })
 
   test("a place naming a thing the list lacks, or a report that makes no sense, shows nothing", () => {

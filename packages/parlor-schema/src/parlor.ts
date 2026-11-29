@@ -355,7 +355,7 @@ export const parlorSchema: SurveySchema = {
   noun: "店舗",
   nameField: "name",
   asks: { identity: { ask: "店名や住所の変更報告", away: "店名や住所の変更をやめる" } },
-  observations: ["add", "locate", "gone", "amend"],
+  observations: ["add", "locate", "correct", "gone", "amend"],
   observedAhead: HALF_A_YEAR,
   fields: [
     { key: "name", label: "店名", hint: "チェーン名と支店名まで（例：マルハン上小田井駅前店）", kind: { type: "text", maxLength: 30 }, required: true, amendable: true, askedInCorrection: "identity" },

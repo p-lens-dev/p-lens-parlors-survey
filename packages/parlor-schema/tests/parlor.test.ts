@@ -142,7 +142,7 @@ describe("parlorSchema", () => {
     expect(reasons({ prizes: [{ name: "大", corner: "4円パチンコ", tokens: 1400 }, { name: "大", corner: "4円パチンコ", yen: 5000 }] }, "amend")).toEqual(["prizes:repeated-prize"])
   })
 
-  test("asks in a correction for the name, its reading, the address and the search words only behind one button, 店名や住所の変更報告", () => {
+  test("asks in 住所や座標の間違い報告 for the name, its reading, the address and the search words only behind one button, 店名や住所の変更報告", () => {
     expect(parlorSchema.fields.filter((field) => field.askedInCorrection === "identity").map((field) => field.key)).toEqual(["name", "reading", "address", "keywords"])
     expect(parlorSchema.asks).toEqual({ identity: { ask: "店名や住所の変更報告", away: "店名や住所の変更をやめる" } })
   })
@@ -251,11 +251,26 @@ describe("the order brokers' names are offered in", () => {
 })
 
 describe("what a parlor's reports are called", () => {
+  test("a report that the list has it wrong is called by the address and the position", () => {
+    expect(parlorWords.observations.correct).toBe("住所や座標の間違い報告")
+  })
+
   test("a correction is called by the rates it tells", () => {
     expect(parlorWords.observations.amend).toBe("料金と交換率を知らせる")
   })
 
   test("a closing is called one", () => {
     expect(parlorWords.observations.gone).toBe("閉店を知らせる")
+  })
+})
+
+describe("a report that the list has a parlor wrong", () => {
+  test("takes the name, its reading, the address and the search words, and no rate or prize", () => {
+    expect(readAttributes(parlorSchema, { address: "名古屋市西区貴生町70番地", prizes: PRIZES, broker: "大阪景品センター" }, "correct")).toEqual({ ok: true, value: { address: "名古屋市西区貴生町70番地" } })
+  })
+
+  test("is the parlor's whole, nothing of it going to the brokers", () => {
+    const submission: Submission = { observation: { kind: "correct", subject: SUBJECT, position: undefined, attributes: { address: "名古屋市西区貴生町70番地" } }, provenance: SEEN }
+    expect(divideReport(submission)).toEqual({ here: submission, there: undefined })
   })
 })

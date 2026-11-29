@@ -193,7 +193,7 @@ const Survey = (props: { readonly config: SurveyConfig; readonly list: SurveyLis
   }
 
   const send = async (draft: Draft): Promise<void> => {
-    if (needsPosition(draft)) {
+    if (needsPosition(config.schema, draft)) {
       navigation.go({ type: "placing", kind: draft.kind, id: draft.subject?.id })
       return
     }
