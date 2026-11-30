@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test"
 import type { ListedSubject } from "../src/core/listed"
 import { readEnvelope } from "../src/core/observation"
 import { columnAsked, columnLabel, columnPlaceholder, columnUnit, readAttributes, tuckAdd, type Column, type Field } from "../src/core/schema"
+import { contributorFor } from "../src/web/contributor"
 import { dayAfter, draftFor, envelopeOf, listedValue, localDay, needsPosition, newRow, readingFor, readingWritten, restOf, rowAfter, rowSettled, saysSomething, tuckOut, turnedTo, typedColumns, withoutTuck, withTuck, type Draft } from "../src/web/draft"
 import { copyrightIn, repositoryPage } from "../src/vite/credits"
 import { clampSize } from "../src/web/frame/resize"
@@ -32,6 +33,37 @@ describe("searchSubjects", () => {
 
   test("sets widths, case, spaces and marks aside", () => {
     expect(comparable("Ｄ’ステーション 梅田")).toBe(comparable("d'すてしょん梅田"))
+  })
+})
+
+describe("a handle", () => {
+  test("is sent under a pseudonym made for the report alone, one the server takes", () => {
+    const draft = { ...draftFor(aedSchema, "gone", subject("node/1", "梅田駅"), "2026-10-04"), handle: "バク勝ち必勝マン", cc0: true, notCopied: true }
+    const made = contributorFor(draft.handle)
+    expect(contributorFor(draft.handle)).not.toBe(made)
+    const read = readEnvelope(envelopeOf(aedSchema, draft, made, undefined), JUDGING)
+    expect(read.ok ? read.value.submission.provenance : read.error).toMatchObject({ contributor: made, handle: "バク勝ち必勝マン" })
+  })
+
+  test("leaves the device's own pseudonym to reports without one", () => {
+    const kept = new Map<string, string>()
+    const before = Object.getOwnPropertyDescriptor(globalThis, "localStorage")
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => kept.set(key, value) } })
+    try {
+      const own = contributorFor(" ")
+      expect(contributorFor("")).toBe(own)
+      expect(contributorFor("バク勝ち必勝マン")).not.toBe(own)
+      expect([...kept.values()]).toEqual([own])
+    } finally {
+      if (before === undefined) Reflect.deleteProperty(globalThis, "localStorage")
+      else Object.defineProperty(globalThis, "localStorage", before)
+    }
+  })
+
+  test("stays with a new thing's report that turns out to be of a listed one", () => {
+    const draft = { ...draftFor(aedSchema, "add", undefined, "2026-10-04"), handle: "バク勝ち必勝マン" }
+    const placed = subject("node/1", "梅田駅", {}, { latitude: 34.7, longitude: 135.5 })
+    expect([turnedTo(aedSchema, draft, subject("node/1", "梅田駅"))?.handle, turnedTo(aedSchema, draft, placed)?.handle]).toEqual(["バク勝ち必勝マン", "バク勝ち必勝マン"])
   })
 })
 

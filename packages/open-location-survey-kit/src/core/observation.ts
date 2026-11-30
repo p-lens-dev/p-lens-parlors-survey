@@ -48,13 +48,15 @@ export type Source =
   | { readonly kind: "publication" }
   | { readonly kind: "other" }
 
-/** Where a report comes from: how it was learned, when, and by whom as a pseudonym. */
+/** Where a report comes from: how it was learned, when, and by whom as a pseudonym and, where they wrote one, under a name of their choosing. */
 export interface Provenance {
   readonly source: Source
   /** The day the person saw it, YYYY-MM-DD. */
   readonly observedOn: string
-  /** A UUID the contributor's device made for itself: a pseudonym, never a person. */
+  /** A UUID the contributor's device made, for itself or, where the report has a handle, for that report alone: a pseudonym, never a person. */
   readonly contributor: string
+  /** The name the person chose to have the report published under, as they wrote it; anyone may write any, and it tells nobody apart. */
+  readonly handle?: string
 }
 
 export interface Submission {
@@ -82,6 +84,7 @@ export interface Judging {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const LONGEST_REF = 300
+const LONGEST_HANDLE = 12
 const OLDEST_OBSERVATION_DAYS = 366
 
 /**
@@ -159,6 +162,14 @@ const daysAgree = (observation: Observation, observedOn: string): Result<void, P
 
 const contributorOf = (value: unknown): Result<string, Problem> => (UUID.test(textOf(value)) ? Ok(textOf(value)) : Err({ field: "contributor", reason: "invalid" }))
 
+/** The name a report is published under, where one is written. */
+const handleOf = (value: unknown): Result<string | undefined, Problem> => {
+  const handle = textOf(value)
+  if (handle === "") return Ok(undefined)
+  if (!isOneLine(handle)) return Err({ field: "handle", reason: "invalid" })
+  return [...handle].length <= LONGEST_HANDLE ? Ok(handle) : Err({ field: "handle", reason: "too-long" })
+}
+
 const apartFromOf = (value: unknown): readonly string[] | undefined => (Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : undefined)
 
 const failures = (results: readonly Result<unknown, Problem>[]): readonly Problem[] => results.flatMap((result) => (result.ok ? [] : [result.error]))
@@ -220,15 +231,19 @@ export const readEnvelope = (body: unknown, judging: Judging): Result<Envelope, 
   const source = sourceOf(provenance["source"])
   const observedOn = observedOnOf(provenance["observedOn"], judging.today, judging.schema.observedAhead ?? 0)
   const contributor = contributorOf(provenance["contributor"])
+  const handle = handleOf(provenance["handle"])
   const consented = consent["cc0"] === true && consent["notCopied"] === true
   const days = observation.ok && observedOn.ok ? daysAgree(observation.value, observedOn.value) : Ok(undefined)
-  if (observation.ok && source.ok && observedOn.ok && contributor.ok && consented && days.ok) {
+  if (observation.ok && source.ok && observedOn.ok && contributor.ok && handle.ok && consented && days.ok) {
     const turnstile = textOf(value["turnstile"])
     return Ok({
-      submission: { observation: observation.value, provenance: { source: source.value, observedOn: observedOn.value, contributor: contributor.value } },
+      submission: {
+        observation: observation.value,
+        provenance: { source: source.value, observedOn: observedOn.value, contributor: contributor.value, ...(handle.value === undefined ? {} : { handle: handle.value }) },
+      },
       turnstile: turnstile === "" ? undefined : turnstile,
       apartFrom: apartFromOf(value["apartFrom"]),
     })
   }
-  return Err([...(observation.ok ? [] : observation.error), ...failures([source, observedOn, days, contributor]), ...(consented ? [] : [{ field: "consent", reason: "required" }])])
+  return Err([...(observation.ok ? [] : observation.error), ...failures([source, observedOn, days, contributor, handle]), ...(consented ? [] : [{ field: "consent", reason: "required" }])])
 }

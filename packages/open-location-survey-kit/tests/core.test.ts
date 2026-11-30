@@ -149,6 +149,15 @@ describe("readEnvelope", () => {
     expect(readEnvelope(envelope(ADD, { contributor: "alice" }), JUDGING).ok).toBe(false)
   })
 
+  test("takes a handle where one is written, and none otherwise", () => {
+    const handleIn = (handle: unknown): unknown => ((read) => (read.ok ? read.value.submission.provenance : read.error))(readEnvelope(envelope(ADD, { handle }), JUDGING))
+    expect(handleIn(" バク勝ち必勝マン ")).toMatchObject({ handle: "バク勝ち必勝マン" })
+    for (const none of [undefined, "", "  ", 7]) expect(handleIn(none)).not.toHaveProperty("handle")
+    expect(handleIn("名".repeat(12))).toMatchObject({ handle: "名".repeat(12) })
+    expect(handleIn("名".repeat(13))).toEqual([{ field: "handle", reason: "too-long" }])
+    expect(handleIn("名\n前")).toEqual([{ field: "handle", reason: "invalid" }])
+  })
+
   test("reports every problem of a sloppy report at once", () => {
     const read = readEnvelope({ submission: { observation: { kind: "add", attributes: {} }, provenance: {} } }, JUDGING)
     expect(read.ok ? [] : read.error.map((problem) => problem.field)).toEqual(["name", "access", "position", "source", "observedOn", "contributor", "consent"])

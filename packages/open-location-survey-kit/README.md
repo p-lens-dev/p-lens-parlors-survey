@@ -32,7 +32,11 @@ and how.
   which. Google Maps and other proprietary maps are never offered.
 - **Consent, every time.** Each report carries agreement that it is CC0 and
   that nothing was copied from a map service or another database.
-- **Pseudonymous.** A contributor is a UUID the device makes for itself.
+- **Pseudonymous.** A contributor is a UUID the device makes for itself. A
+  person may write a handle, and only then is the report published under one;
+  it goes under a UUID made for that report alone, so the handle does not name
+  the device's other reports. A handle is in the issue and its record, never
+  in the OpenStreetMap note.
 - **Nothing stored.** The server judges a report and files it; the issue is
   the record.
 

@@ -281,6 +281,12 @@ describe("a parlor's report divided between the parlor and the broker", () => {
     expect(reasons({ broker: "大阪景品センター" }, "amend")).toEqual(["attributes:required"])
   })
 
+  test("keeps the name it is published under with the parlor", () => {
+    const named = { ...amending({ prizes: PRIZES }), provenance: { ...SEEN, handle: "バク勝ち必勝マン" } }
+    const { here, there } = divideReport(named)
+    expect([here?.provenance, there?.provenance]).toEqual([named.provenance, SEEN])
+  })
+
   test("names a new parlor to the broker by its name, with where it was placed", () => {
     const position = { latitude: 34.7, longitude: 135.5, method: "gps" as const, basemap: undefined }
     const { here, there } = divideReport({ observation: { kind: "add", attributes: { name: "新規店梅田", prizes: [PRIZES[0]] } as never, position }, provenance: SEEN })

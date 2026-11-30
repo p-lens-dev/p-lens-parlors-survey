@@ -20,6 +20,8 @@ export interface Draft {
   readonly observedOn: string
   /** The day the thing has been gone since, in a report that it is gone; empty where it is not known. */
   readonly goneOn: string
+  /** The name the person would have the report published under; empty for none. */
+  readonly handle: string
   readonly cc0: boolean
   readonly notCopied: boolean
   /** Whether a correction asks for what it usually does, or also for the other names the thing goes by, as one that follows another report does. */
@@ -175,6 +177,7 @@ export const draftFor = (schema: SurveySchema, kind: ObservationKind, subject: L
   source: { kind: "on-site" },
   observedOn: today,
   goneOn: "",
+  handle: "",
   cc0: false,
   notCopied: false,
   reach: "usual",
@@ -299,7 +302,7 @@ export const saysSomething = (schema: SurveySchema, draft: Draft): boolean => Ob
 export const turnedTo = (schema: SurveySchema, draft: Draft, subject: ListedSubject): Draft | undefined => {
   const takes = (kind: ObservationKind): boolean => schema.observations.includes(kind)
   if (subject.position === undefined && takes("locate")) return { ...draft, kind: "locate", subject }
-  return takes("amend") ? { ...restOf(schema, draft, subject), cc0: draft.cc0, notCopied: draft.notCopied } : undefined
+  return takes("amend") ? { ...restOf(schema, draft, subject), handle: draft.handle, cc0: draft.cc0, notCopied: draft.notCopied } : undefined
 }
 
 const subjectRef = (draft: Draft) => ({ id: draft.subject?.id ?? "", name: draft.subject?.name ?? "" })
@@ -321,7 +324,7 @@ const observationOf = (schema: SurveySchema, draft: Draft): unknown => {
 
 /** The body the server is sent. It is not judged here: the server judges every report and the page shows its answer. */
 export const envelopeOf = (schema: SurveySchema, draft: Draft, contributor: string, turnstile: string | undefined): unknown => ({
-  submission: { observation: observationOf(schema, draft), provenance: { source: draft.source, observedOn: draft.observedOn, contributor } },
+  submission: { observation: observationOf(schema, draft), provenance: { source: draft.source, observedOn: draft.observedOn, contributor, ...(draft.handle.trim() === "" ? {} : { handle: draft.handle }) } },
   consent: { cc0: draft.cc0, notCopied: draft.notCopied },
   turnstile,
   ...(draft.kind === "add" ? { apartFrom: draft.apartFrom } : {}),

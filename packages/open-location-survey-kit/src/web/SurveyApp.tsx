@@ -10,7 +10,7 @@ import { answerCaller, answerFor, callerWaiting, rememberCaller } from "./caller
 import { ComposePanel, type Sending } from "./ComposePanel"
 import type { SurveyConfig } from "./config"
 import { BackIcon, HelpIcon, PanelIcon } from "./controls"
-import { contributorId } from "./contributor"
+import { contributorFor } from "./contributor"
 import { draftFor, envelopeOf, localDay, needsPosition, restOf, saysSomething, turnedTo, type Draft } from "./draft"
 import { readSurveyList, type ListError, type SurveyList } from "./list"
 import { readOffers, type Offers } from "./offered"
@@ -198,7 +198,7 @@ const Survey = (props: { readonly config: SurveyConfig; readonly list: SurveyLis
       return
     }
     setWork({ draft, sending: { type: "sending" } })
-    const taken = await sendReport(envelopeOf(config.schema, draft, contributorId(), turnstile()))
+    const taken = await sendReport(envelopeOf(config.schema, draft, contributorFor(draft.handle), turnstile()))
     if (!taken.ok && taken.error.type === "alike") {
       setWork({ draft, sending: { type: "asking", subjects: taken.error.subjects } })
       return

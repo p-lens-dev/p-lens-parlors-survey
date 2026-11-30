@@ -151,6 +151,13 @@ describe("issueOf", () => {
     expect(issue.body).toContain("| 対象 | ```` x ``` </details> @someone")
   })
 
+  test("shows a handle where one was written, as text and no mention, and keeps it out of the OpenStreetMap note", () => {
+    const named: SurveyRecord = { ...added, provenance: { ...provenance, handle: "@someone" } }
+    expect(issueOf(named, aedSchema, japanese).body).toContain("| ハンドルネーム | ` @someone ` |")
+    expect(issueOf(added, aedSchema, japanese).body).not.toContain("ハンドルネーム")
+    expect(osmNoteOf(named, aedSchema, japanese)).toBe(osmNoteOf(added, aedSchema, japanese))
+  })
+
   test("gives an issue a title on one line, no longer than GitHub takes", () => {
     const record = recordOf("0192f0a0-0000-7000-8000-000000000004", "aed", "2026-10-05T09:00:00.000Z", { observation: { kind: "gone", subject: { id: "node/1", name: `長い${"名".repeat(400)}` } }, provenance })
     const title = issueOf(record, aedSchema, japanese).title
