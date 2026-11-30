@@ -125,6 +125,7 @@ export const japanese: Words = {
     "too-short": "が短すぎます",
     "too-many": "が多すぎます",
     "incomplete-row": "に、必要な項目が空いている行があります",
+    "not-joined": "が入っていない行があります",
     unanswered: "の開いた欄が空いています。入力するか、✕ で閉じてください",
     "invalid-row": "に、正しくない値の入った行があります",
     "not-kana": "はひらがなで入力してください",

@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test"
 
 import type { ListedSubject } from "../src/core/listed"
 import { readEnvelope } from "../src/core/observation"
-import { columnAsked, columnLabel, columnPlaceholder, columnUnit, tuckAdd, type Column, type Field } from "../src/core/schema"
-import { dayAfter, draftFor, envelopeOf, listedValue, localDay, needsPosition, newRow, readingFor, readingWritten, restOf, rowAfter, rowSettled, saysSomething, tuckOut, turnedTo, withoutTuck, withTuck, type Draft } from "../src/web/draft"
+import { columnAsked, columnLabel, columnPlaceholder, columnUnit, readAttributes, tuckAdd, type Column, type Field } from "../src/core/schema"
+import { dayAfter, draftFor, envelopeOf, listedValue, localDay, needsPosition, newRow, readingFor, readingWritten, restOf, rowAfter, rowSettled, saysSomething, tuckOut, turnedTo, typedColumns, withoutTuck, withTuck, type Draft } from "../src/web/draft"
 import { copyrightIn, repositoryPage } from "../src/vite/credits"
 import { clampSize } from "../src/web/frame/resize"
 import { blocksOfMarkdown } from "../src/web/markdown"
@@ -239,6 +239,42 @@ describe("drafts", () => {
     expect([columnAsked(price, { of: "本" }), columnLabel(price, { of: "本" }), columnAsked(price, {})]).toEqual(["100円でない場合", "値段", "値段"])
     expect([columnUnit(price, { of: "枚" }), columnUnit(price, { of: "本" })]).toEqual(["枚", undefined])
     expect(columnUnit({ ...price, kind: { type: "number", unit: "円" } }, { of: "本" })).toBe("円")
+  })
+
+  test("two tables joined are sent together, a card a row of each, what they share with both, and refused where one lacks the other's", () => {
+    const sizes: Field = { key: "sizes", label: "大きさ", kind: { type: "rows", maxCount: 3, columns: [{ key: "size", label: "大きさ", kind: { type: "choice", options: ["大", "小"] }, required: true }, { key: "count", label: "数", kind: { type: "number" }, required: false }] }, required: false, amendable: true }
+    const prices: Field = {
+      key: "prices",
+      label: "値段",
+      kind: { type: "rows", maxCount: 3, columns: [{ key: "size", label: "大きさ", kind: { type: "choice", options: ["大", "小"] }, required: true }, { key: "of", label: "品", kind: { type: "choice", options: ["本", "枚"] }, required: true, initial: "本" }, { key: "yen", label: "円", kind: { type: "number" }, required: false }] },
+      required: false,
+      amendable: true,
+      joins: { field: "sizes", by: "size", label: "大きさと値段" },
+    }
+    const schema = { ...aedSchema, fields: [...aedSchema.fields, sizes, prices] }
+    const draft = { ...draftFor(schema, "amend", subject("node/1", "梅田駅", { access: "24時間" }), "2026-10-04"), cc0: true, notCopied: true }
+    const read = (values: Draft["values"]) => {
+      const judged = readEnvelope(envelopeOf(schema, { ...draft, values: { ...draft.values, ...values } }, CONTRIBUTOR, undefined), { ...JUDGING, schema })
+      return judged.ok ? (judged.value.submission.observation as { readonly attributes?: unknown }).attributes : judged.error.map((problem) => `${problem.field}:${problem.reason}`)
+    }
+    expect(typedColumns(prices).map((column) => column.key)).toEqual(["of", "yen"])
+    expect([draft.values["sizes"], draft.values["prices"]]).toEqual([[{}], [{ of: "本" }]])
+    expect(read({ access: "営業時間内" })).toEqual({ access: "営業時間内" })
+    expect(read({ sizes: [{ size: "大", count: "2" }, {}, { size: "小" }], prices: [{ of: "枚", yen: "5" }, { of: "本" }, { of: "本", yen: "9" }] })).toEqual({
+      sizes: [{ size: "大", count: 2 }, { size: "小" }],
+      prices: [{ size: "大", of: "枚", yen: 5 }, { size: "小", of: "本", yen: 9 }],
+    })
+    expect(read({ sizes: [{ size: "大" }] })).toEqual({ sizes: [{ size: "大" }], prices: [{ size: "大", of: "本" }] })
+    expect(read({ prices: [{ of: "本", yen: "5" }] })).toEqual(["prices:incomplete-row"])
+    const judged = (sent: Record<string, unknown>) => {
+      const answer = readAttributes(schema, sent, "amend")
+      return answer.ok ? [] : answer.error.map((problem) => `${problem.field}:${problem.reason}`)
+    }
+    expect([judged({ sizes: [{ size: "大" }] }), judged({ prices: [{ size: "大", of: "本" }] }), judged({ sizes: [{ size: "大" }], prices: [{ size: "小", of: "本" }] })]).toEqual([["prices:not-joined"], ["sizes:not-joined"], ["prices:not-joined", "sizes:not-joined"]])
+    const listed = { ...subject("node/1", "梅田駅"), attributes: { sizes: [{ size: "小" }, { size: "大" }], prices: [{ size: "大", of: "枚", yen: 5 }] } }
+    const begun = draftFor(schema, "amend", listed, "2026-10-04")
+    expect(begun.values["prices"]).toEqual([{ of: "本" }, { of: "枚", yen: "5" }])
+    expect(saysSomething(schema, begun)).toBe(false)
   })
 
   test("a group asked for is sent blank until filled in, and refused; put away, it says nothing", () => {

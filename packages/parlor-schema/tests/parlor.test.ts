@@ -14,6 +14,10 @@ const reasons = (sent: Record<string, unknown>, kind: "add" | "amend" = "add"): 
   return read.ok ? [] : read.error.map((problem) => `${problem.field}:${problem.reason}`)
 }
 
+/** A prize at each corner, and a corner of each prize: what a report of corners alone, or of prizes alone, lacks. */
+const prizeEach = (tiers: readonly { readonly corner: string }[]) => tiers.map(({ corner }) => ({ name: "大", corner, tokens: 1400, yen: 5000 }))
+const cornerEach = (prizes: readonly { readonly corner: string }[]) => prizes.map(({ corner }) => ({ corner, rental: 250 }))
+
 describe("parlorSchema", () => {
   test("takes a parlor, its reading in hiragana and its address without the prefecture", () => {
     expect(readAttributes(parlorSchema, PARLOR, "add")).toEqual({
@@ -69,13 +73,14 @@ describe("parlorSchema", () => {
 
   test("takes a parlor's corners, each chosen from the corners there are with what it rents and as much more as is known, on a new parlor or as a correction", () => {
     const tiers = [{ corner: "4円パチンコ", rental: 250, replayPaidOut: 125, replayDeducted: 133, replayCap: 25000 }, { corner: "1円パチンコ", rental: 1000 }, { corner: "20円スロット", rental: 50, replayCap: 5000 }]
-    expect(readAttributes(parlorSchema, { ...PARLOR, tiers }, "add")).toMatchObject({ ok: true, value: { tiers } })
-    expect(readAttributes(parlorSchema, { tiers }, "amend")).toEqual({ ok: true, value: { tiers } })
+    const prizes = prizeEach(tiers)
+    expect(readAttributes(parlorSchema, { ...PARLOR, tiers, prizes }, "add")).toMatchObject({ ok: true, value: { tiers, prizes } })
+    expect(readAttributes(parlorSchema, { tiers, prizes }, "amend")).toEqual({ ok: true, value: { tiers, prizes } })
   })
 
   test("takes a corner that lets a member replay as much as they like as 上限なし in place of a count, and no other words", () => {
     const tiers = [{ corner: "4円パチンコ", rental: 250, replayCap: "上限なし" }]
-    expect(readAttributes(parlorSchema, { tiers }, "amend")).toEqual({ ok: true, value: { tiers } })
+    expect(readAttributes(parlorSchema, { tiers, prizes: prizeEach(tiers) }, "amend")).toEqual({ ok: true, value: { tiers, prizes: prizeEach(tiers) } })
     expect(reasons({ tiers: [{ corner: "4円パチンコ", replayCap: "無制限" }] }, "amend")).toEqual(["tiers:invalid-row"])
     expect(reasons({ tiers: [{ corner: "4円パチンコ", rental: "上限なし" }] }, "amend")).toEqual(["tiers:invalid-row"])
   })
@@ -96,7 +101,7 @@ describe("parlorSchema", () => {
   })
 
   test("refuses a replay that deducts less than it pays out, and takes one that deducts as much", () => {
-    const replay = (replayPaidOut: number, replayDeducted: number) => reasons({ tiers: [{ corner: "20円スロット", rental: 46, replayPaidOut, replayDeducted }] }, "amend")
+    const replay = (replayPaidOut: number, replayDeducted: number) => reasons({ tiers: [{ corner: "20円スロット", rental: 46, replayPaidOut, replayDeducted }], prizes: prizeEach([{ corner: "20円スロット" }]) }, "amend")
     expect([replay(50, 10), replay(50, 50), replay(46, 50)]).toEqual([["tiers:replay-gain"], [], []])
     expect(parlorSchema.reasons?.["replay-gain"]).toBeDefined()
   })
@@ -175,7 +180,7 @@ describe("parlorSchema", () => {
 
   test("takes whether a corner lets a member share their balls or medals with a companion as できる or できない, put away until asked for, and no other words", () => {
     const tiers = [{ corner: "4円パチンコ", rental: 250, share: "できる" }, { corner: "20円スロット", rental: 46, share: "できない" }]
-    expect(readAttributes(parlorSchema, { tiers }, "amend")).toEqual({ ok: true, value: { tiers } })
+    expect(readAttributes(parlorSchema, { tiers, prizes: prizeEach(tiers) }, "amend")).toEqual({ ok: true, value: { tiers, prizes: prizeEach(tiers) } })
     expect(reasons({ tiers: [{ corner: "4円パチンコ", share: "島のみ" }] }, "amend")).toEqual(["tiers:invalid-row"])
     const kind = parlorSchema.fields.find((field) => field.key === "tiers")?.kind as { readonly columns: readonly Column[] }
     const share = kind.columns.find((column) => column.key === "share")
@@ -184,11 +189,11 @@ describe("parlorSchema", () => {
 
   test("chooses a prize from 大, 中, 小 and 極小, shown with what a broker usually pays for each, starting at 大, and asks for the sum only where it is another, with 2% less as the example but for 極小", () => {
     const kind = parlorSchema.fields.find((field) => field.key === "prizes")?.kind as { readonly columns: readonly Column[]; readonly tucks: Readonly<Record<string, Tuck>> }
-    const [name, corner, tokens, yen] = kind.columns
+    const [corner, name, tokens, yen] = kind.columns
     const tuck = kind.tucks[yen?.tucked ?? ""]
     expect(["大", "小", ""].map((prize) => (tuck === undefined ? undefined : tuckAdd(tuck, { name: prize })))).toEqual(["景品1枚が5000円でない場合の手入力", "景品1枚が500円でない場合の手入力", "交換所で受け取った額の手入力"])
     expect(name?.kind).toEqual({ type: "choice", options: ["大", "中", "小", "極小"], notes: { 大: "（5000円相当）", 中: "（1000円相当）", 小: "（500円相当）", 極小: "（100円相当）" } })
-    expect([name, corner, tokens, yen].map((column) => [column?.key, column?.ownLine])).toEqual([["name", "half"], ["corner", undefined], ["tokens", undefined], ["yen", "whole"]])
+    expect([corner, name, tokens, yen].map((column) => [column?.key, column?.ownLine])).toEqual([["corner", undefined], ["name", undefined], ["tokens", undefined], ["yen", "whole"]])
     expect([name?.initial, name?.fills, yen?.initial]).toEqual(["大", undefined, undefined])
     expect(["大", "中", "極小", ""].map((prize) => (yen === undefined ? undefined : columnAsked(yen, { name: prize })))).toEqual(["景品1枚が5000円でない場合の手入力", "景品1枚が1000円でない場合の手入力", "景品1枚が100円でない場合の手入力", "交換所で受け取った額"])
     expect(yen === undefined ? [] : [columnLabel(yen, { name: "大" }), ...["大", "中", "小", "極小", ""].map((prize) => columnPlaceholder(yen, { name: prize }))]).toEqual(["交換所で受け取った額", "4900", "980", "490", undefined, undefined])
@@ -204,19 +209,19 @@ describe("parlorSchema", () => {
 
   test("takes a parlor's special prizes a prize of a corner a row: what the parlor takes for each, always, and what the broker paid, the usual sum where none is typed", () => {
     const prizes = [
-      { name: "大", corner: "4円パチンコ", tokens: 1400, yen: 5000 },
-      { name: "小", corner: "4円パチンコ", tokens: 140, yen: 500 },
+      { name: "大", corner: "4円パチンコ", tokens: 1400, yen: 4900 },
+      { name: "小", corner: "1円パチンコ", tokens: 560, yen: 500 },
       { name: "小", corner: "20円スロット", tokens: 25, yen: 500 },
     ]
-    expect(readAttributes(parlorSchema, { prizes }, "amend")).toEqual({ ok: true, value: { prizes } })
+    expect(readAttributes(parlorSchema, { tiers: cornerEach(prizes), prizes }, "amend")).toEqual({ ok: true, value: { tiers: cornerEach(prizes), prizes } })
     expect(reasons({ prizes: [{ name: "大", corner: "4円パチンコ" }] }, "amend")).toEqual(["prizes:prize-without-count"])
     expect(reasons({ prizes: [{ name: "小", corner: "20円スロット", yen: 500 }] }, "amend")).toEqual(["prizes:prize-without-count"])
     expect(reasons({ ...PARLOR, prizes: [{ name: "小", corner: "20円スロット", yen: 500 }] })).toEqual(["prizes:prize-without-count"])
     expect(parlorSchema.reasons?.["prize-without-count"]).toBeDefined()
-    const unsaid = [{ name: "中", corner: "4円パチンコ", tokens: 280 }, { name: "大", corner: "4円パチンコ", tokens: 1400, yen: 4800 }]
-    const settled = [{ name: "中", corner: "4円パチンコ", tokens: 280, yen: 1000 }, { name: "大", corner: "4円パチンコ", tokens: 1400, yen: 4800 }]
-    expect(readAttributes(parlorSchema, { prizes: unsaid }, "amend")).toEqual({ ok: true, value: { prizes: settled } })
-    expect(reasons({ ...PARLOR, prizes: unsaid })).toEqual([])
+    const unsaid = [{ name: "中", corner: "4円パチンコ", tokens: 280 }, { name: "大", corner: "1円パチンコ", tokens: 1400, yen: 4800 }]
+    const settled = [{ name: "中", corner: "4円パチンコ", tokens: 280, yen: 1000 }, { name: "大", corner: "1円パチンコ", tokens: 1400, yen: 4800 }]
+    expect(readAttributes(parlorSchema, { tiers: cornerEach(unsaid), prizes: unsaid }, "amend")).toEqual({ ok: true, value: { tiers: cornerEach(unsaid), prizes: settled } })
+    expect(reasons({ ...PARLOR, tiers: cornerEach(unsaid), prizes: unsaid })).toEqual([])
     expect(reasons({ prizes: [{ name: "大", corner: "4円パチンコ", tokens: 1400.5 }] }, "amend")).toEqual(["prizes:not-whole"])
     expect(reasons({ prizes: [{ name: "大", corner: "4円パチンコ", tokens: 1400, yen: 4800 }, { name: "大", corner: "4円パチンコ", tokens: 1400, yen: 5000 }] }, "amend")).toEqual(["prizes:repeated-prize"])
   })
@@ -226,9 +231,21 @@ describe("parlorSchema", () => {
     expect(parlorSchema.asks).toEqual({ identity: { ask: "店名や住所の変更報告", away: "店名や住所の変更をやめる" } })
   })
 
-  test("heads the corners 料金 and the prizes 交換率", () => {
+  test("refuses a corner without its prize, a prize without its corner, and a second prize of one corner", () => {
+    const tiers = [{ corner: "4円パチンコ", rental: 250 }]
+    const prize = { name: "大", corner: "4円パチンコ", tokens: 1400 }
+    expect(reasons({ tiers }, "amend")).toEqual(["prizes:not-joined"])
+    expect(reasons({ prizes: [prize] }, "amend")).toEqual(["tiers:not-joined"])
+    expect(reasons({ ...PARLOR, tiers })).toEqual(["prizes:not-joined"])
+    expect(reasons({ tiers, prizes: [{ ...prize, corner: "1円パチンコ" }] }, "amend")).toEqual(["prizes:not-joined", "tiers:not-joined"])
+    expect(reasons({ tiers, prizes: [prize, { ...prize, name: "小", tokens: 140 }] }, "amend")).toEqual(["prizes:repeated-prize"])
+    expect(reasons({ tiers, prizes: [prize] }, "amend")).toEqual([])
+  })
+
+  test("heads the corners 料金 and the prizes 交換率, and the two together 料金と交換率", () => {
     const labelled = (key: string) => parlorSchema.fields.find((field) => field.key === key)?.label
     expect([labelled("tiers"), labelled("prizes")]).toEqual(["料金", "交換率"])
+    expect(parlorSchema.fields.find((field) => field.key === "prizes")?.joins).toMatchObject({ field: "tiers", by: "corner", label: "料金と交換率" })
   })
 
   test("takes a report of a day up to half a year ahead: a change posted before it comes", () => {
@@ -321,7 +338,7 @@ describe("a report that says what a prize takes or came to", () => {
     expect(reasons({ broker: "、" }, "amend")).toEqual(["attributes:required"])
   })
   test("names the broker with a prize or without", () => {
-    expect(reasons({ prizes: [PRIZES[1]], broker: "大阪景品センター" }, "amend")).toEqual([])
+    expect(reasons({ tiers: [{ corner: "4円パチンコ", rental: 250 }], prizes: [PRIZES[1]], broker: "大阪景品センター" }, "amend")).toEqual([])
     expect(reasons({ broker: "大阪景品センター" }, "amend")).toEqual([])
   })
 })

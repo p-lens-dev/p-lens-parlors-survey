@@ -131,18 +131,16 @@ const isRows = (value: AttributeValue | undefined): value is readonly Row[] => A
 /** A corner by what tells it from another: which of the corners it is. */
 const tierKey = (row: Row): string => String(row["corner"])
 
-/** A special prize at a corner by what tells it from another: the corner and the prize's name. */
-const prizeKey = (row: Row): string => `${tierKey(row)}:${String(row["name"])}`
-
 /**
  * What is wrong with a parlor's special prizes as reported, beyond each
  * cell's kind: a count that is not a whole number, a prize that does not say
- * what it takes, or one prize of one corner entered twice.
+ * what it takes, or two prizes of one corner: a report says of each corner
+ * what its reporter saw of one prize.
  */
 const prizesProblem = (rows: readonly Row[]): Problem | undefined => {
   if (rows.some((row) => COUNTS.some((count) => typeof row[count] === "number" && !Number.isInteger(row[count])))) return { field: "prizes", reason: "not-whole" }
   if (rows.some((row) => row["tokens"] === undefined)) return { field: "prizes", reason: "prize-without-count" }
-  return new Set(rows.map(prizeKey)).size < rows.length ? { field: "prizes", reason: "repeated-prize" } : undefined
+  return new Set(rows.map(tierKey)).size < rows.length ? { field: "prizes", reason: "repeated-prize" } : undefined
 }
 
 /**
@@ -306,11 +304,10 @@ const REPLAY_CAPS = wordsByCorner({ pachinko: "2000", pachislot: "500" })
 const TIERS: Field = {
   key: "tiers",
   label: "料金",
-  hint: "分かるコーナーだけで構いません。貸し数は 1,000 円あたりの数を、店舗で確かめて入れてください。",
   kind: {
     type: "rows",
     maxCount: CORNERS.length,
-    add: "料金を行追加",
+    add: "コーナーを追加",
     tucks: { replay: { add: "再プレイ手数料を追加", away: "再プレイ手数料をやめる" }, cap: { add: "再プレイ上限を追加", away: "再プレイ上限をやめる" }, share: { add: "持玉共有（分割）を追加", away: "持玉共有（分割）をやめる" } },
     columns: [
       { key: "corner", label: "遊技コーナー", kind: { type: "choice", options: CORNER_OPTIONS, breaks: CORNER_BREAKS }, required: true },
@@ -369,28 +366,33 @@ const PRIZE_NOTES = Object.fromEntries(PRIZE_NAMES.map((name) => [name, `（${St
 const SUM_ASKED = Object.fromEntries(PRIZE_NAMES.map((name) => [name, `景品1枚が${String(PRIZE_YEN[name])}円でない場合の手入力`] as const))
 
 /**
- * A parlor's special prizes as a report states them, a prize of a corner a
- * row. What the parlor takes for a prize is the parlor's; what the broker
+ * A parlor's special prizes as a report states them, one to each corner it
+ * reports, the one its reporter saw: what is wanted is the rate, and any
+ * prize says it. What the parlor takes for a prize is the parlor's; what the broker
  * paid for it is not, and is kept apart (`divideReport`).
  */
 export const PRIZES: Field = {
   key: "prizes",
   label: "交換率",
-  hint: "景品と必要な数を、景品ごとに 1 行で入れてください。交換所で受け取った額が景品の種類の（ ）内の額と違うときだけ、その額を手入力してください。手入力を開かなければ（ ）内の額として記録します。交換率は運営が計算します。薄い数字は例で、入力はされていません。必要な数は、確かめて入れてください。入力した内容は、確かめずにそのまま公開の記録に載ります",
   kind: {
     type: "rows",
-    maxCount: 24,
-    add: "交換率を行追加",
+    maxCount: CORNERS.length,
     tucks: { sum: { add: "交換所で受け取った額の手入力", addBy: { column: "name", labels: SUM_ASKED }, away: "手入力をやめる" } },
     columns: [
-      { key: "name", label: "景品の種類", kind: { type: "choice", options: PRIZE_NAMES, notes: PRIZE_NOTES }, required: true, initial: "大", ownLine: "half" },
       { key: "corner", label: "遊技コーナー", kind: { type: "choice", options: CORNER_OPTIONS, breaks: CORNER_BREAKS }, required: true },
+      { key: "name", label: "景品の種類", kind: { type: "choice", options: PRIZE_NAMES, notes: PRIZE_NOTES }, required: true, initial: "大" },
       { key: "tokens", label: "必要な数", kind: { type: "number", min: 1, max: MOST_TOKENS }, required: false, unitBy: TOKEN_UNITS, placeholderBy: tokensAtPar },
       { key: "yen", label: "交換所で受け取った額", kind: { type: "number", min: 1, max: MOST_YEN, unit: "円" }, required: false, askedBy: { column: "name", labels: SUM_ASKED }, placeholderBy: sumShortOfUsual, ownLine: "whole", tucked: "sum" },
     ],
   },
   required: false,
   amendable: true,
+  joins: {
+    field: "tiers",
+    by: "corner",
+    label: "料金と交換率",
+    hint: "分かるコーナーだけで構いません。貸し数と、交換した景品ひとつに必要な数を、確かめて入れてください。薄い数字は例です。受け取った額は、手入力がなければ（ ）内の額で記録します。景品の内容は、確かめずにそのまま公開の記録に載ります。",
+  },
 }
 
 /**
@@ -476,7 +478,7 @@ export const parlorSchema: SurveySchema = {
     "tier-without-rental": "に、貸玉数・貸メダル数が空いている行があります",
     "repeated-tier": "に同じコーナーが 2 回入っています",
     "prize-without-count": "に、必要な玉数・メダル数が空いている行があります",
-    "repeated-prize": "に同じコーナーの同じ景品が 2 回入っています",
+    "repeated-prize": "に同じコーナーが 2 回入っています",
     listed: "はすでに一覧にある店舗の名前です。同じ店舗なら一覧から選んで報告し、別の店舗なら支店名まで入れてください",
   },
 }

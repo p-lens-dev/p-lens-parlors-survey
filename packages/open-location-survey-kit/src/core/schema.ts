@@ -42,8 +42,8 @@ export interface Column {
   readonly askedBy?: { readonly column: string; readonly labels: Readonly<Record<string, string>> }
   /** The unit its value is counted in, by what another column of the row holds, shown after the value in the form and in a record. A row whose other column holds none of them shows its kind's unit, if that has one. */
   readonly unitBy?: { readonly column: string; readonly units: Readonly<Record<string, string>> }
-  /** How its cell takes a line of its own in the form: across the whole of it, or at its half, more only where what it shows is longer, with nothing beside it. Left out, it shares a line with another. */
-  readonly ownLine?: "whole" | "half"
+  /** Whether its cell takes the whole of a line in the form. Left out, it shares one with another. */
+  readonly ownLine?: "whole"
   /**
    * What each of its values writes into other cells of the row, by their
    * column: the usual value, there to be typed over where the thing
@@ -144,6 +144,14 @@ export interface Field {
    * it away again is called.
    */
   readonly tuckedBeside?: { readonly field: string; readonly add: string; readonly away: string }
+  /**
+   * The table each of its rows is joined to a row of, one to one, by the
+   * column they share: what is said of one thing in two tables, entered in
+   * one card, the shared column asked for once, and neither said without
+   * the other. The form holds the two in one order, under what the two are
+   * called together and one hint for both, in place of their own.
+   */
+  readonly joins?: { readonly field: string; readonly by: string; readonly label: string; readonly hint?: string }
   /**
    * In a correction, shown as the list has it under the thing's name and
    * corrected only when asked for, with the other fields of its group: a
@@ -314,6 +322,18 @@ const fieldsRead = (schema: SurveySchema, kind: "add" | "amend" | "correct"): re
   }
 }
 
+const rowsIn = (value: AttributeValue | undefined): readonly Row[] => (Array.isArray(value) ? value.filter((item): item is Row => typeof item === "object") : [])
+
+/** A problem where a row of one of two tables joined has none in the other: of the table it is missing from. */
+const joinProblems = (fields: readonly Field[], attributes: Attributes): readonly Problem[] =>
+  fields.flatMap((field) => {
+    const joins = field.joins
+    if (joins === undefined || !fields.some((other) => other.key === joins.field)) return []
+    const [here, there] = [field.key, joins.field].map((key) => new Set(rowsIn(attributes[key]).map((row) => row[joins.by])))
+    const lacks = (has: ReadonlySet<unknown> | undefined, wanted: ReadonlySet<unknown> | undefined): boolean => [...(wanted ?? [])].some((by) => !has?.has(by))
+    return [...(lacks(here, there) ? [{ field: field.key, reason: "not-joined" }] : []), ...(lacks(there, here) ? [{ field: joins.field, reason: "not-joined" }] : [])]
+  })
+
 /**
  * Attributes as sent, read field by field against the schema, then by its
  * domain rules: every problem, or the attributes as the survey keeps them.
@@ -333,5 +353,8 @@ export const readAttributes = (schema: SurveySchema, sent: unknown, kind: "add" 
   if (problems.length > 0) return Err(problems)
   const attributes: Attributes = Object.fromEntries(values.flatMap(({ field, value }) => (value.ok && !isEmpty(value.value) ? [[field.key, value.value] as const] : [])))
   if (kind !== "add" && Object.keys(attributes).length === 0) return Err([{ field: "attributes", reason: "required" }])
-  return schema.refine === undefined ? Ok(attributes) : schema.refine(attributes, kind === "add" ? "add" : "amend")
+  const refined = schema.refine === undefined ? Ok(attributes) : schema.refine(attributes, kind === "add" ? "add" : "amend")
+  if (!refined.ok) return refined
+  const unjoined = joinProblems(fieldsRead(schema, kind), refined.value)
+  return unjoined.length > 0 ? Err(unjoined) : refined
 }

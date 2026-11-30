@@ -9,7 +9,7 @@ import { Button, Check, CloseButton, FieldBox, FieldGroup, inputClass, TextInput
 import { OfferedInput } from "./OfferedInput"
 import type { Offers } from "./offered"
 import { createDebounced } from "./debounce"
-import { asksNames, dayAfter, blankValue, fieldsCorrected, listedValue, newRow, readingFor, readingWritten, restOf, rowAfter, rowSettled, saysSomething, tuckOut, withoutTuck, withTuck, type Draft, type DraftValue, type RowDraft } from "./draft"
+import { asksNames, dayAfter, blankValue, fieldsCorrected, listedValue, newRow, readingFor, readingWritten, restOf, rowAfter, rowSettled, saysSomething, tuckOut, typedColumns, withoutTuck, withTuck, type Draft, type DraftValue, type RowDraft } from "./draft"
 import { loadReader } from "./reading"
 import { Turnstile } from "./Turnstile"
 
@@ -66,7 +66,7 @@ const FieldInput = (props: {
     <Switch>
       <Match when={props.field.kind.type === "choice" ? props.field.kind : undefined}>
         {(kind) => (
-          <div class="grid">
+          <div class="grid grid-cols-[minmax(0,1fr)]">
             <select class={`col-start-1 row-start-1 ${inputClass} ${kind().notes === undefined ? "" : NOTED_SELECT} ${kind().notes?.[text()] === undefined ? "" : DRAWN_OVER}`} value={text()} onChange={(event) => props.onChange(event.currentTarget.value)}>
               <option value="">—</option>
               <For each={kind().options}>
@@ -82,9 +82,9 @@ const FieldInput = (props: {
             </select>
             <Show when={kind().notes?.[text()]}>
               {(note) => (
-                <span class="pointer-events-none col-start-1 row-start-1 self-center whitespace-nowrap pl-4 pr-7 text-base text-text-primary" aria-hidden="true">
+                <span class="pointer-events-none col-start-1 row-start-1 mr-6 self-center overflow-hidden whitespace-nowrap pl-4 text-base text-text-primary" aria-hidden="true">
                   {text()}
-                  <span class="text-xs">{note()}</span>
+                  <span class="text-[0.6875rem]">{note()}</span>
                 </span>
               )}
             </Show>
@@ -142,12 +142,6 @@ type RowsKind = Extract<Field["kind"], { readonly type: "rows" }>
 /** A field's kind, where it is a table. */
 const rowsOf = (field: Field): RowsKind | undefined => (field.kind.type === "rows" ? field.kind : undefined)
 
-/** The room a cell takes in its row's two columns: half a line beside another, half a line alone, more where what it shows is longer, or the whole of one. */
-const cellRoom = (column: Column): string => {
-  if (isUnbounded(column.kind) || column.ownLine === "whole") return "col-span-2"
-  return column.ownLine === "half" ? "col-span-2 w-fit min-w-[calc(50%-0.25rem)] max-w-full" : ""
-}
-
 /** One cell of a row under its label, one that takes the whole line, or a number with a box for no bound, across the row. A text that fills other cells says when what it holds has stood still. */
 const Cell = (props: { readonly column: Column; readonly row: RowDraft; readonly onChange: (value: string) => void; readonly onSettled: () => void }): JSX.Element => {
   if (props.column.kind.type === "text" && props.column.fills !== undefined) {
@@ -155,7 +149,7 @@ const Cell = (props: { readonly column: Column; readonly row: RowDraft; readonly
     createEffect(on(settled, () => props.onSettled(), { defer: true }))
   }
   return (
-    <div class={cellRoom(props.column)}>
+    <div class={isUnbounded(props.column.kind) || props.column.ownLine === "whole" ? "col-span-2" : ""}>
       <LabelledInput kind={props.column.kind} label={columnAsked(props.column, props.row)} note={props.column.labelNote}>
         <FieldInput field={{ ...props.column, label: columnAsked(props.column, props.row), amendable: false }} value={props.row[props.column.key] ?? ""} placeholder={columnPlaceholder(props.column, props.row)} unit={columnUnit(props.column, props.row)} onChange={(value) => props.onChange(typeof value === "string" ? value : "")} />
       </LabelledInput>
@@ -164,32 +158,84 @@ const Cell = (props: { readonly column: Column; readonly row: RowDraft; readonly
 }
 
 /**
- * A table a person adds rows to. Each row is its columns' cells two
- * abreast, or one to a line where it has a line of its own; the columns few rows
- * need are put away behind a small button each group, brought out by it and
- * put away again, emptied, by the ✕ beside them, each to be filled in
- * while it is out. A row added holds its
- * columns' initial values. A row but the first is taken away by the ✕ in its corner; one left
- * empty, or holding only what it was added with, is not sent. One more row is added below
- * until the table holds as many as it may; what is put away beside the
- * table is brought out from the far end of that line. Rows are kept by
- * where they stand, so typing in a cell rebuilds nothing.
+ * One row's cells two abreast, or one to a line where it takes the whole of
+ * it; the columns few rows need are put away behind a small button each
+ * group, brought out by it and put away again, emptied, by the ✕ beside
+ * them, each to be filled in while it is out.
+ */
+const RowCells = (props: { readonly columns: readonly Column[]; readonly tucks: RowsKind["tucks"]; readonly row: RowDraft; readonly onChange: (row: RowDraft) => void }): JSX.Element => {
+  const settle = (key: string): void => {
+    const settled = rowSettled(props.columns, props.row, key)
+    if (settled !== props.row) props.onChange(settled)
+  }
+  const cell = (column: Column): JSX.Element => <Cell column={column} row={props.row} onChange={(value) => props.onChange(rowAfter(props.columns, props.row, column.key, value))} onSettled={() => settle(column.key)} />
+  return (
+    <>
+      <div class="grid grid-cols-2 gap-2">
+        <For each={props.columns.filter((column) => column.tucked === undefined)}>{cell}</For>
+      </div>
+      <For each={Object.entries(props.tucks ?? {})}>
+        {([group, words]) => (
+          <Show
+            when={tuckOut(props.columns, props.row, group)}
+            fallback={
+              <div>
+                <button type="button" class="text-xs text-accent underline underline-offset-2" onClick={() => props.onChange(withTuck(props.columns, props.row, group))}>
+                  {tuckAdd(words, props.row)}
+                </button>
+              </div>
+            }
+          >
+            <div class="flex items-end gap-1">
+              <div class="grid min-w-0 flex-1 grid-cols-2 gap-2">
+                <For each={props.columns.filter((column) => column.tucked === group)}>{cell}</For>
+              </div>
+              <CloseButton label={words.away} onClick={() => props.onChange(withoutTuck(props.columns, props.row, group))} />
+            </div>
+          </Show>
+        )}
+      </For>
+    </>
+  )
+}
+
+/** A table joined to another as the form shows it: its rows in that table's cards. */
+interface JoinedTable {
+  readonly field: Field
+  readonly kind: RowsKind
+  readonly rows: readonly RowDraft[]
+  readonly onChange: (rows: readonly RowDraft[]) => void
+}
+
+/**
+ * A table a person adds rows to, a card a row. Where another table is joined
+ * to it, its row is in the same card under a line. A row added holds its columns' initial values. A card but
+ * the first is taken away by the ✕ in its corner; one left empty, or holding
+ * only what it was added with, is not sent. One more is added below until
+ * the table holds as many as it may; what is put away beside the table is
+ * brought out from the far end of that line. Rows are kept by where they
+ * stand, so typing in a cell rebuilds nothing.
  */
 const RowsInput = (props: {
   readonly kind: RowsKind
   readonly rows: readonly RowDraft[]
+  readonly joined: JoinedTable | undefined
   readonly addRow: string
   readonly removeRow: string
   readonly aside: JSX.Element
   readonly onChange: (rows: readonly RowDraft[]) => void
 }): JSX.Element => {
-  const columns = (): readonly Column[] => props.kind.columns
-  const setRow = (at: number, changed: RowDraft): void => props.onChange(props.rows.map((row, index) => (index === at ? changed : row)))
-  const settle = (at: number, row: RowDraft, key: string): void => {
-    const settled = rowSettled(columns(), row, key)
-    if (settled !== row) setRow(at, settled)
+  const replaced = (rows: readonly RowDraft[], at: number, changed: RowDraft): readonly RowDraft[] => rows.map((row, index) => (index === at ? changed : row))
+  const add = (): void => {
+    const joined = props.joined
+    joined?.onChange([...joined.rows, newRow(typedColumns(joined.field))])
+    props.onChange([...props.rows, newRow(props.kind.columns)])
   }
-  const tuckedIn = (group: string): readonly Column[] => columns().filter((column) => column.tucked === group)
+  const remove = (at: number): void => {
+    const joined = props.joined
+    props.onChange(props.rows.filter((_, index) => index !== at))
+    joined?.onChange(joined.rows.filter((_, index) => index !== at))
+  }
   return (
     <div class="flex flex-col gap-2">
       <Index each={props.rows}>
@@ -197,41 +243,32 @@ const RowsInput = (props: {
           <div class="relative flex flex-col gap-2 rounded-md border border-border p-2">
             <Show when={at > 0}>
               <div class="absolute right-1 top-1 z-10 flex">
-                <CloseButton label={props.removeRow} size="tiny" onClick={() => props.onChange(props.rows.filter((_, index) => index !== at))} />
+                <CloseButton label={props.removeRow} size="tiny" onClick={() => remove(at)} />
               </div>
             </Show>
-            <div class="grid grid-cols-2 gap-2">
-              <For each={columns().filter((column) => column.tucked === undefined)}>
-                {(column) => <Cell column={column} row={row()} onChange={(value) => setRow(at, rowAfter(columns(), row(), column.key, value))} onSettled={() => settle(at, row(), column.key)} />}
-              </For>
-            </div>
-            <For each={Object.entries(props.kind.tucks ?? {})}>
-              {([group, words]) => (
-                <Show
-                  when={tuckOut(columns(), row(), group)}
-                  fallback={
-                    <div>
-                      <button type="button" class="text-xs text-accent underline underline-offset-2" onClick={() => setRow(at, withTuck(columns(), row(), group))}>
-                        {tuckAdd(words, row())}
-                      </button>
-                    </div>
-                  }
-                >
-                  <div class="flex items-end gap-1">
-                    <div class="grid min-w-0 flex-1 grid-cols-2 gap-2">
-                      <For each={tuckedIn(group)}>{(column) => <Cell column={column} row={row()} onChange={(value) => setRow(at, rowAfter(columns(), row(), column.key, value))} onSettled={() => settle(at, row(), column.key)} />}</For>
-                    </div>
-                    <CloseButton label={words.away} onClick={() => setRow(at, withoutTuck(columns(), row(), group))} />
-                  </div>
-                </Show>
-              )}
-            </For>
+            <RowCells columns={props.kind.columns} tucks={props.kind.tucks} row={row()} onChange={(changed) => props.onChange(replaced(props.rows, at, changed))} />
+            <Show when={props.joined}>
+              {(joined) => {
+                const by = (): string => joined().field.joins?.by ?? ""
+                return (
+                  <>
+                    <hr class="border-border" />
+                    <RowCells
+                      columns={typedColumns(joined().field)}
+                      tucks={joined().kind.tucks}
+                      row={{ ...joined().rows[at], [by()]: row()[by()] ?? "" }}
+                      onChange={(changed) => joined().onChange(replaced(joined().rows, at, Object.fromEntries(Object.entries(changed).filter(([key]) => key !== by()))))}
+                    />
+                  </>
+                )
+              }}
+            </Show>
           </div>
         )}
       </Index>
       <div class="flex flex-wrap items-center gap-2">
         <Show when={props.rows.length < props.kind.maxCount}>
-          <Button tone="outline" size="compact" onClick={() => props.onChange([...props.rows, newRow(columns())])}>
+          <Button tone="outline" size="compact" onClick={add}>
             {props.kind.add ?? props.addRow}
           </Button>
         </Show>
@@ -242,8 +279,21 @@ const RowsInput = (props: {
 }
 
 /** A field's label as the form shows it: marked when a new thing may leave it out. */
-const labelOf = (field: Field, draft: Draft, optional: string): string =>
-  `${field.label}${draft.kind === "add" && !field.required ? optional : ""}`
+const labelOf = (field: Field, draft: Draft, optional: string, label = field.label): string =>
+  `${label}${draft.kind === "add" && !field.required ? optional : ""}`
+
+/** A table under its label, or, where another is joined to it, under what the two are called together and the hint for both. */
+const TableFrame = (props: { readonly label: string; readonly hint: string | undefined; readonly together: string | undefined; readonly children: JSX.Element }): JSX.Element => (
+  <Show when={props.together} fallback={<FieldGroup label={props.label} hint={props.hint}>{props.children}</FieldGroup>}>
+    {(together) => (
+      <div class="flex flex-col gap-1.5" role="group" aria-label={together()}>
+        <span class="text-sm font-semibold text-text-primary">{together()}</span>
+        <Show when={props.hint}>{(hint) => <span class="text-xs text-text-muted">{hint()}</span>}</Show>
+        {props.children}
+      </div>
+    )}
+  </Show>
+)
 
 /**
  * A table with the fields put away beside it: each brought out by its
@@ -254,6 +304,7 @@ const labelOf = (field: Field, draft: Draft, optional: string): string =>
 const TableWithBeside = (props: {
   readonly field: Field
   readonly kind: RowsKind
+  readonly joined: Field | undefined
   readonly beside: readonly Field[]
   readonly draft: Draft
   readonly words: SurveyConfig["words"]
@@ -261,12 +312,25 @@ const TableWithBeside = (props: {
   readonly setValue: (key: string, value: DraftValue | undefined) => void
 }): JSX.Element => {
   const out = (field: Field): boolean => props.draft.values[field.key] !== undefined
+  const rowsAt = (key: string): readonly RowDraft[] => ((value) => (typeof value === "object" ? value : []))(props.draft.values[key])
+  const label = (): string => labelOf(props.field, props.draft, props.words.ui.optional)
+  const together = (): string | undefined => {
+    const called = props.joined?.joins?.label
+    return called === undefined ? undefined : labelOf(props.field, props.draft, props.words.ui.optional, called)
+  }
+  const joined = (): JoinedTable | undefined => {
+    const field = props.joined
+    const kind = field === undefined ? undefined : rowsOf(field)
+    if (field === undefined || kind === undefined) return undefined
+    return { field, kind, rows: rowsAt(field.key), onChange: (rows) => props.setValue(field.key, rows) }
+  }
   return (
-    <FieldGroup label={labelOf(props.field, props.draft, props.words.ui.optional)} hint={props.field.hint}>
+    <TableFrame label={label()} hint={props.joined === undefined ? props.field.hint : props.joined.joins?.hint} together={together()}>
       <div class="flex flex-col gap-2">
       <RowsInput
         kind={props.kind}
-        rows={((value) => (typeof value === "object" ? value : []))(props.draft.values[props.field.key])}
+        rows={rowsAt(props.field.key)}
+        joined={joined()}
         addRow={props.words.ui.addRow}
         removeRow={props.words.ui.removeRow}
         aside={
@@ -293,7 +357,7 @@ const TableWithBeside = (props: {
         )}
       </For>
       </div>
-    </FieldGroup>
+    </TableFrame>
   )
 }
 
@@ -322,6 +386,9 @@ const askedFields = (config: SurveyConfig, kind: ObservationKind, reach: Draft["
 const identifyingFields = (config: SurveyConfig, kind: ObservationKind, reach: Draft["reach"]): readonly Field[] =>
   kind === "amend" || kind === "correct" ? config.schema.fields.filter((field) => field.amendable && !asksNames(config.schema, reach, field) && field.askedInCorrection !== undefined && field.key !== config.schema.nameField) : []
 
+/** The keys of a table and of the one joined to it: what is put away beside either is put away beside both. */
+const tablesOf = (config: SurveyConfig, field: Field): readonly string[] => [field.key, ...config.schema.fields.filter((other) => other.joins?.field === field.key).map((other) => other.key)]
+
 /** A part of the form: a field, or a group of fields a correction asks for only when asked to. */
 type FormPart = { readonly type: "field"; readonly field: Field } | { readonly type: "asked"; readonly ask: string; readonly fields: readonly Field[] }
 
@@ -333,7 +400,7 @@ type FormPart = { readonly type: "field"; readonly field: Field } | { readonly t
  */
 const formParts = (config: SurveyConfig, kind: ObservationKind, reach: Draft["reach"]): readonly FormPart[] => {
   const asked = askedFields(config, kind, reach)
-  const rest = fieldsFor(config, kind, reach).filter((field) => field.tuckedBeside === undefined && !asked.includes(field))
+  const rest = fieldsFor(config, kind, reach).filter((field) => field.tuckedBeside === undefined && field.joins === undefined && !asked.includes(field))
   const at = rest.findLastIndex((field) => field.kind.type !== "rows") + 1
   const groups = [...new Set(asked.map((field) => field.askedInCorrection ?? ""))].map((ask): FormPart => ({ type: "asked", ask, fields: asked.filter((field) => field.askedInCorrection === ask) }))
   const fields = (some: readonly Field[]): readonly FormPart[] => some.map((field) => ({ type: "field", field }))
@@ -589,7 +656,8 @@ export const ComposePanel = (props: {
                   <TableWithBeside
                     field={field()}
                     kind={kind()}
-                    beside={fieldsFor(props.config, props.draft.kind, props.draft.reach).filter((other) => other.tuckedBeside?.field === field().key)}
+                    joined={fieldsFor(props.config, props.draft.kind, props.draft.reach).find((other) => other.joins?.field === field().key)}
+                    beside={fieldsFor(props.config, props.draft.kind, props.draft.reach).filter((other) => other.tuckedBeside !== undefined && tablesOf(props.config, field()).includes(other.tuckedBeside.field))}
                     draft={props.draft}
                     words={words}
                     offers={props.offers}

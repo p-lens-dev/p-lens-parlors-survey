@@ -139,8 +139,27 @@ const sentRow = (columns: readonly Column[], row: RowDraft): Readonly<Record<str
     }),
   )
 
+const draftRows = (value: DraftValue | undefined): readonly RowDraft[] => (typeof value === "object" ? value : [])
+
+const columnsOf = (field: Field): readonly Column[] => (field.kind.type === "rows" ? field.kind.columns : [])
+
+/** The columns a table's rows are typed in: all but the one it shares with the table it is joined to, which is typed there. */
+export const typedColumns = (field: Field): readonly Column[] => columnsOf(field).filter((column) => column.key !== field.joins?.by)
+
+/** A field's value as the list has it, as the form holds it: a table joined to another in that table's order, a new row where the list has none. */
+const listedOf = (subject: ListedSubject | undefined, field: Field): DraftValue | undefined => {
+  const joins = field.joins
+  const there = joins === undefined ? [] : draftRows(asDraftValue(subject?.attributes[joins.field]))
+  if (joins === undefined || there.length === 0) return asDraftValue(subject?.attributes[field.key])
+  const here = draftRows(asDraftValue(subject?.attributes[field.key]))
+  return there.map((row) => {
+    const listed = here.find((candidate) => candidate[joins.by] === row[joins.by])
+    return listed === undefined ? newRow(typedColumns(field)) : Object.fromEntries(Object.entries(listed).filter(([key]) => key !== joins.by))
+  })
+}
+
 /** A field's value as the list has it on the thing a report concerns, as the form holds it. */
-export const listedValue = (draft: Draft, field: Field): DraftValue | undefined => asDraftValue(draft.subject?.attributes[field.key]) ?? emptyValue(field)
+export const listedValue = (draft: Draft, field: Field): DraftValue | undefined => listedOf(draft.subject, field) ?? emptyValue(field)
 
 /** Whether a report begins from what the list says, to be changed. */
 const startsFromList = (kind: ObservationKind): boolean => kind === "amend" || kind === "correct"
@@ -150,7 +169,7 @@ export const draftFor = (schema: SurveySchema, kind: ObservationKind, subject: L
   kind,
   subject,
   values: Object.fromEntries(
-    schema.fields.map((field) => [field.key, (startsFromList(kind) ? asDraftValue(subject?.attributes[field.key]) : undefined) ?? emptyValue(field)] as const),
+    schema.fields.map((field) => [field.key, (startsFromList(kind) ? listedOf(subject, field) : undefined) ?? emptyValue(field)] as const),
   ),
   position: undefined,
   source: { kind: "on-site" },
@@ -167,7 +186,7 @@ const sentValue = (field: Field, value: DraftValue | undefined): unknown => {
   if (value === undefined) return undefined
   if (typeof value === "boolean") return value
   if (typeof value !== "string") {
-    const columns = field.kind.type === "rows" ? field.kind.columns : []
+    const columns = columnsOf(field)
     const rows = value.filter((row) => !untouched(columns, row)).map((row) => sentRow(columns, row))
     return rows.length === 0 ? undefined : rows
   }
@@ -188,10 +207,35 @@ const sentValue = (field: Field, value: DraftValue | undefined): unknown => {
   }
 }
 
-const attributesOf = (draft: Draft, fields: readonly Field[]): Record<string, unknown> =>
+/** The two tables a field is one of, where it is joined to another or another to it: the one joined to first. */
+const joinedPair = (schema: SurveySchema, field: Field): readonly [Field, Field] | undefined => {
+  const joined = field.joins === undefined ? schema.fields.find((other) => other.joins?.field === field.key) : field
+  const to = schema.fields.find((other) => other.key === joined?.joins?.field)
+  return joined === undefined || to === undefined ? undefined : [to, joined]
+}
+
+/**
+ * What a draft sends of a field. Of two tables joined, the rows of a card
+ * something was typed in are sent in both, what they share with each, for
+ * the server to judge the card whole.
+ */
+const sentOf = (schema: SurveySchema, draft: Draft, field: Field): unknown => {
+  const pair = joinedPair(schema, field)
+  if (pair === undefined) return sentValue(field, draft.values[field.key])
+  const [to, joined] = pair
+  const by = joined.joins?.by ?? ""
+  const others = draftRows(draft.values[joined.key])
+  const cards = draftRows(draft.values[to.key])
+    .map((row, at) => ({ row, other: others[at] ?? newRow(typedColumns(joined)) }))
+    .filter(({ row, other }) => !untouched(columnsOf(to), row) || !untouched(typedColumns(joined), other))
+  if (cards.length === 0) return undefined
+  return cards.map(({ row, other }) => (field.key === to.key ? sentRow(columnsOf(to), row) : sentRow(columnsOf(joined), { ...other, [by]: row[by] ?? "" })))
+}
+
+const attributesOf = (schema: SurveySchema, draft: Draft, fields: readonly Field[]): Record<string, unknown> =>
   Object.fromEntries(
     fields.flatMap((field) => {
-      const sent = sentValue(field, draft.values[field.key])
+      const sent = sentOf(schema, draft, field)
       return sent === undefined ? [] : [[field.key, sent] as const]
     }),
   )
@@ -205,13 +249,15 @@ export const fieldsCorrected = (schema: SurveySchema, kind: "amend" | "correct",
   return schema.fields.filter((field) => correctable.includes(field) || (kind === "amend" && asksNames(schema, reach, field)))
 }
 
-/** Only what a correction changes is sent: a field left as the list has it says nothing. */
+/** Only what a correction changes is sent: a field left as the list has it says nothing, and of two tables joined, both are sent where either is changed. */
 const changedFields = (schema: SurveySchema, draft: Draft, kind: "amend" | "correct"): readonly Field[] =>
-  fieldsCorrected(schema, kind, draft.reach).filter((field) => JSON.stringify(asDraftValue(draft.subject?.attributes[field.key])) !== JSON.stringify(draft.values[field.key]))
+  fieldsCorrected(schema, kind, draft.reach).filter((field) =>
+    (joinedPair(schema, field) ?? [field]).some((each) => JSON.stringify(listedOf(draft.subject, each)) !== JSON.stringify(draft.values[each.key])),
+  )
 
 /** Whether a report cannot be sent until it is placed: a report of what the list has wrong is, at first, of the position, unless it changes something else. */
 export const needsPosition = (schema: SurveySchema, draft: Draft): boolean =>
-  draft.position === undefined && (draft.kind === "add" || draft.kind === "locate" || (draft.kind === "correct" && Object.keys(attributesOf(draft, changedFields(schema, draft, "correct"))).length === 0))
+  draft.position === undefined && (draft.kind === "add" || draft.kind === "locate" || (draft.kind === "correct" && Object.keys(attributesOf(schema, draft, changedFields(schema, draft, "correct"))).length === 0))
 
 /** The other names a listed thing would go by: those the list has, then those a draft gives it and its own name there, where the thing does not go by them already. */
 const namesWith = (schema: SurveySchema, draft: Draft, subject: ListedSubject): string | undefined => {
@@ -236,13 +282,13 @@ const namesWith = (schema: SurveySchema, draft: Draft, subject: ListedSubject): 
  */
 export const restOf = (schema: SurveySchema, draft: Draft, subject: ListedSubject): Draft => {
   const base: Draft = { ...draftFor(schema, "amend", subject, draft.observedOn), source: draft.source, reach: "with-names" }
-  const typed = correctableFields(schema, "amend").flatMap((field) => (field.key === schema.nameField || sentValue(field, draft.values[field.key]) === undefined ? [] : [[field.key, draft.values[field.key] ?? ""] as const]))
+  const typed = correctableFields(schema, "amend").flatMap((field) => (field.key === schema.nameField || sentOf(schema, draft, field) === undefined ? [] : [[field.key, draft.values[field.key] ?? ""] as const]))
   const names = namesWith(schema, draft, subject)
   return { ...base, values: { ...base.values, ...Object.fromEntries(typed), ...(schema.alsoCalledIn === undefined || names === undefined ? {} : { [schema.alsoCalledIn]: names }) } }
 }
 
 /** Whether a correction says anything: something in it is not as the list has it. */
-export const saysSomething = (schema: SurveySchema, draft: Draft): boolean => Object.keys(attributesOf(draft, changedFields(schema, draft, "amend"))).length > 0
+export const saysSomething = (schema: SurveySchema, draft: Draft): boolean => Object.keys(attributesOf(schema, draft, changedFields(schema, draft, "amend"))).length > 0
 
 /**
  * A new thing's draft as a report on the listed thing it turns out to be:
@@ -261,15 +307,15 @@ const subjectRef = (draft: Draft) => ({ id: draft.subject?.id ?? "", name: draft
 const observationOf = (schema: SurveySchema, draft: Draft): unknown => {
   switch (draft.kind) {
     case "add":
-      return { kind: "add", attributes: attributesOf(draft, schema.fields), position: draft.position }
+      return { kind: "add", attributes: attributesOf(schema, draft, schema.fields), position: draft.position }
     case "locate":
       return { kind: "locate", subject: subjectRef(draft), position: draft.position }
     case "correct":
-      return { kind: "correct", subject: subjectRef(draft), position: draft.position, attributes: attributesOf(draft, changedFields(schema, draft, "correct")) }
+      return { kind: "correct", subject: subjectRef(draft), position: draft.position, attributes: attributesOf(schema, draft, changedFields(schema, draft, "correct")) }
     case "gone":
       return { kind: "gone", subject: subjectRef(draft), ...(draft.goneOn === "" ? {} : { goneOn: draft.goneOn }) }
     case "amend":
-      return { kind: "amend", subject: subjectRef(draft), attributes: attributesOf(draft, changedFields(schema, draft, "amend")) }
+      return { kind: "amend", subject: subjectRef(draft), attributes: attributesOf(schema, draft, changedFields(schema, draft, "amend")) }
   }
 }
 
