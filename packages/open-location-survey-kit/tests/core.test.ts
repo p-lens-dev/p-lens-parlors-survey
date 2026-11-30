@@ -149,13 +149,13 @@ describe("readEnvelope", () => {
     expect(readEnvelope(envelope(ADD, { contributor: "alice" }), JUDGING).ok).toBe(false)
   })
 
-  test("takes a handle where one is written, and none otherwise", () => {
-    const handleIn = (handle: unknown): unknown => ((read) => (read.ok ? read.value.submission.provenance : read.error))(readEnvelope(envelope(ADD, { handle }), JUDGING))
-    expect(handleIn(" バク勝ち必勝マン ")).toMatchObject({ handle: "バク勝ち必勝マン" })
-    for (const none of [undefined, "", "  ", 7]) expect(handleIn(none)).not.toHaveProperty("handle")
-    expect(handleIn("名".repeat(12))).toMatchObject({ handle: "名".repeat(12) })
-    expect(handleIn("名".repeat(13))).toEqual([{ field: "handle", reason: "too-long" }])
-    expect(handleIn("名\n前")).toEqual([{ field: "handle", reason: "invalid" }])
+  test("takes a nickname where one is written, and none otherwise", () => {
+    const nicknameIn = (nickname: unknown): unknown => ((read) => (read.ok ? read.value.submission.provenance : read.error))(readEnvelope(envelope(ADD, { nickname }), JUDGING))
+    expect(nicknameIn(" バク勝ち必勝マン ")).toMatchObject({ nickname: "バク勝ち必勝マン" })
+    for (const none of [undefined, "", "  ", 7]) expect(nicknameIn(none)).not.toHaveProperty("nickname")
+    expect(nicknameIn("名".repeat(12))).toMatchObject({ nickname: "名".repeat(12) })
+    expect(nicknameIn("名".repeat(13))).toEqual([{ field: "nickname", reason: "too-long" }])
+    expect(nicknameIn("名\n前")).toEqual([{ field: "nickname", reason: "invalid" }])
   })
 
   test("reports every problem of a sloppy report at once", () => {

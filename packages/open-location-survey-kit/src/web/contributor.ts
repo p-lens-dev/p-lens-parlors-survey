@@ -33,8 +33,8 @@ const contributorId = (): string => {
 
 /**
  * The pseudonym a report is sent under: the device's own, or, where the
- * person wrote a handle, one made for that report alone. A handle beside the
+ * person wrote a nickname, one made for that report alone. A nickname beside the
  * device's pseudonym would name whoever sent all its other reports, those
  * sent without one too.
  */
-export const contributorFor = (handle: string): string => (handle.trim() === "" ? contributorId() : uuidv7(Date.now(), crypto.getRandomValues(new Uint8Array(16))))
+export const contributorFor = (nickname: string): string => (nickname.trim() === "" ? contributorId() : uuidv7(Date.now(), crypto.getRandomValues(new Uint8Array(16))))

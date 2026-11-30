@@ -19,9 +19,9 @@ export interface Words {
   readonly goneOn: string
   readonly source: string
   /** The name a person may have their report published under. */
-  readonly handle: string
+  readonly nickname: string
   /** Under it: how long it may be, and that the report is published under a name only where one is written. */
-  readonly handleHint: string
+  readonly nicknameHint: string
   readonly subject: string
   readonly consentCc0: string
   readonly consentNotCopied: string
@@ -117,8 +117,8 @@ export const japanese: Words = {
   observedOn: "確認した日",
   goneOn: "なくなった日",
   source: "出典",
-  handle: "ハンドルネーム",
-  handleHint: "名前を書いた場合のみ、名前付きで公開されます（上限12文字）",
+  nickname: "ハンドルネーム",
+  nicknameHint: "名前を書いた場合のみ名前付きで公開されます（12字まで）",
   subject: "対象",
   consentCc0: "この投稿を CC0 で提供し、公開データや OpenStreetMap に使われることに同意します",
   consentNotCopied: "地図サービスや他のサイトやデータベースから写していないことに同意しています。",
@@ -147,7 +147,7 @@ export const japanese: Words = {
     "position:required": "地図で座標を決めてください",
     "position:basemap": "座標は表示されている地図の上で決めてください",
     "attributes:required": "直したい内容を入力してください",
-    "handle:too-long": "ハンドルネームは12文字までにしてください",
+    "nickname:too-long": "ハンドルネームは12文字までにしてください",
     "observedOn:invalid": "確認した日は今日から1年以内の日付にしてください",
     "goneOn:invalid": "なくなった日は確認した日までの日付にしてください",
   },
@@ -160,7 +160,7 @@ export const japanese: Words = {
     observedOn: "確認した日",
     goneOn: "なくなった日",
     contributor: "端末",
-    handle: "ハンドルネーム",
+    nickname: "ハンドルネーム",
     consent: "同意",
   },
   ui: {

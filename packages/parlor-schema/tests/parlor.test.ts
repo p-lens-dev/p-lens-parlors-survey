@@ -282,7 +282,7 @@ describe("a parlor's report divided between the parlor and the broker", () => {
   })
 
   test("keeps the name it is published under with the parlor", () => {
-    const named = { ...amending({ prizes: PRIZES }), provenance: { ...SEEN, handle: "バク勝ち必勝マン" } }
+    const named = { ...amending({ prizes: PRIZES }), provenance: { ...SEEN, nickname: "バク勝ち必勝マン" } }
     const { here, there } = divideReport(named)
     expect([here?.provenance, there?.provenance]).toEqual([named.provenance, SEEN])
   })

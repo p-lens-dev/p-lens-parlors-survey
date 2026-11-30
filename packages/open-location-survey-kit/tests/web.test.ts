@@ -36,13 +36,13 @@ describe("searchSubjects", () => {
   })
 })
 
-describe("a handle", () => {
+describe("a nickname", () => {
   test("is sent under a pseudonym made for the report alone, one the server takes", () => {
-    const draft = { ...draftFor(aedSchema, "gone", subject("node/1", "梅田駅"), "2026-10-04"), handle: "バク勝ち必勝マン", cc0: true, notCopied: true }
-    const made = contributorFor(draft.handle)
-    expect(contributorFor(draft.handle)).not.toBe(made)
+    const draft = { ...draftFor(aedSchema, "gone", subject("node/1", "梅田駅"), "2026-10-04"), nickname: "バク勝ち必勝マン", cc0: true, notCopied: true }
+    const made = contributorFor(draft.nickname)
+    expect(contributorFor(draft.nickname)).not.toBe(made)
     const read = readEnvelope(envelopeOf(aedSchema, draft, made, undefined), JUDGING)
-    expect(read.ok ? read.value.submission.provenance : read.error).toMatchObject({ contributor: made, handle: "バク勝ち必勝マン" })
+    expect(read.ok ? read.value.submission.provenance : read.error).toMatchObject({ contributor: made, nickname: "バク勝ち必勝マン" })
   })
 
   test("leaves the device's own pseudonym to reports without one", () => {
@@ -61,9 +61,9 @@ describe("a handle", () => {
   })
 
   test("stays with a new thing's report that turns out to be of a listed one", () => {
-    const draft = { ...draftFor(aedSchema, "add", undefined, "2026-10-04"), handle: "バク勝ち必勝マン" }
+    const draft = { ...draftFor(aedSchema, "add", undefined, "2026-10-04"), nickname: "バク勝ち必勝マン" }
     const placed = subject("node/1", "梅田駅", {}, { latitude: 34.7, longitude: 135.5 })
-    expect([turnedTo(aedSchema, draft, subject("node/1", "梅田駅"))?.handle, turnedTo(aedSchema, draft, placed)?.handle]).toEqual(["バク勝ち必勝マン", "バク勝ち必勝マン"])
+    expect([turnedTo(aedSchema, draft, subject("node/1", "梅田駅"))?.nickname, turnedTo(aedSchema, draft, placed)?.nickname]).toEqual(["バク勝ち必勝マン", "バク勝ち必勝マン"])
   })
 })
 

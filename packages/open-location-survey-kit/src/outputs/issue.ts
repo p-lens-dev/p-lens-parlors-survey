@@ -6,7 +6,7 @@ import { osmNoteOf } from "./osm-note"
 import type { SurveyRecord } from "./record"
 
 /** The name a record is published under, where its reporter wrote one. It is the issue's alone: an OpenStreetMap note states facts, and who is credited is none of them. */
-const handleLines = (record: SurveyRecord, words: Words): readonly Line[] => (record.provenance.handle === undefined ? [] : [[words.handle, record.provenance.handle]])
+const nicknameLines = (record: SurveyRecord, words: Words): readonly Line[] => (record.provenance.nickname === undefined ? [] : [[words.nickname, record.provenance.nickname]])
 
 /** A GitHub issue as filed for a record. */
 export interface IssueDraft {
@@ -66,7 +66,7 @@ export const issueOf = (record: SurveyRecord, schema: SurveySchema, words: Words
     "",
     "| | |",
     "|---|---|",
-    ...[...recordLines(record, schema, words), ...handleLines(record, words)].map(([label, value]) => `| ${label} | ${cell(value)} |`),
+    ...[...recordLines(record, schema, words), ...nicknameLines(record, words)].map(([label, value]) => `| ${label} | ${cell(value)} |`),
     "",
     words.consentStatement,
     "",

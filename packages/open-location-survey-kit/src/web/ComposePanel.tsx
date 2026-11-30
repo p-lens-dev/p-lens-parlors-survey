@@ -687,8 +687,8 @@ export const ComposePanel = (props: {
         <TextInput type="date" max={dayAfter(props.today, props.config.schema.observedAhead ?? 0)} value={props.draft.observedOn} onInput={(event) => set({ observedOn: event.currentTarget.value })} />
       </FieldBox>
 
-      <FieldBox label={`${words.handle}${words.ui.optional}`} hint={words.handleHint}>
-        <TextInput type="text" autocomplete="off" value={props.draft.handle} onInput={(event) => set({ handle: event.currentTarget.value })} />
+      <FieldBox label={`${words.nickname}${words.ui.optional}`} hint={words.nicknameHint}>
+        <TextInput type="text" autocomplete="off" value={props.draft.nickname} onInput={(event) => set({ nickname: event.currentTarget.value })} />
       </FieldBox>
 
       <div class="flex flex-col gap-2 rounded-md border border-border p-3">

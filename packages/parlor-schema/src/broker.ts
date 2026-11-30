@@ -20,7 +20,7 @@ export const brokerSchema: SurveySchema = {
 const isRows = (value: AttributeValue | undefined): value is readonly Row[] => Array.isArray(value) && value.every((item) => typeof item === "object")
 
 /** A report's provenance without the name it is published under: the broker's side is published unread, where a name would be too. */
-const withoutHandle = ({ handle: _, ...provenance }: Submission["provenance"]): Submission["provenance"] => provenance
+const withoutNickname = ({ nickname: _, ...provenance }: Submission["provenance"]): Submission["provenance"] => provenance
 
 /** A prize's row as the parlor's side keeps it: without what the broker paid. */
 const withoutYen = (row: Row): Row => Object.fromEntries(Object.entries(row).filter(([key]) => key !== "yen"))
@@ -42,11 +42,11 @@ export const divideReport = (submission: Submission): { readonly there: Submissi
   return observation.kind === "add"
     ? {
         here: { ...submission, observation: { ...observation, attributes: kept } },
-        there: { provenance: withoutHandle(submission.provenance), observation: { ...observation, attributes: { name: observation.attributes["name"] ?? "", prizes } } },
+        there: { provenance: withoutNickname(submission.provenance), observation: { ...observation, attributes: { name: observation.attributes["name"] ?? "", prizes } } },
       }
     : {
         here: { ...submission, observation: { ...observation, attributes: kept } },
-        there: { provenance: withoutHandle(submission.provenance), observation: { ...observation, attributes: { prizes } } },
+        there: { provenance: withoutNickname(submission.provenance), observation: { ...observation, attributes: { prizes } } },
       }
 }
 

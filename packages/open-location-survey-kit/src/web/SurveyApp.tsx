@@ -198,7 +198,7 @@ const Survey = (props: { readonly config: SurveyConfig; readonly list: SurveyLis
       return
     }
     setWork({ draft, sending: { type: "sending" } })
-    const taken = await sendReport(envelopeOf(config.schema, draft, contributorFor(draft.handle), turnstile()))
+    const taken = await sendReport(envelopeOf(config.schema, draft, contributorFor(draft.nickname), turnstile()))
     if (!taken.ok && taken.error.type === "alike") {
       setWork({ draft, sending: { type: "asking", subjects: taken.error.subjects } })
       return

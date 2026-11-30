@@ -151,8 +151,8 @@ describe("issueOf", () => {
     expect(issue.body).toContain("| 対象 | ```` x ``` </details> @someone")
   })
 
-  test("shows a handle where one was written, as text and no mention, and keeps it out of the OpenStreetMap note", () => {
-    const named: SurveyRecord = { ...added, provenance: { ...provenance, handle: "@someone" } }
+  test("shows a nickname where one was written, as text and no mention, and keeps it out of the OpenStreetMap note", () => {
+    const named: SurveyRecord = { ...added, provenance: { ...provenance, nickname: "@someone" } }
     expect(issueOf(named, aedSchema, japanese).body).toContain("| ハンドルネーム | ` @someone ` |")
     expect(issueOf(added, aedSchema, japanese).body).not.toContain("ハンドルネーム")
     expect(osmNoteOf(named, aedSchema, japanese)).toBe(osmNoteOf(added, aedSchema, japanese))
