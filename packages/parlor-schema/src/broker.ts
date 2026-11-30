@@ -28,8 +28,8 @@ const without = (attributes: Attributes, keys: readonly string[]): Attributes =>
 
 /**
  * A parlor's report divided between its two keepers. What was seen of the
- * broker — the rows of its prizes that say a sum, and the broker's name,
- * with a sum or without — goes to p-lens-brokers; everything the parlor
+ * broker — the rows of its prizes, each with its sum, and the broker's name,
+ * with a prize or without — goes to p-lens-brokers; everything the parlor
  * itself posts stays, its prizes with what they take and no yen, so
  * neither a sum nor a broker is filed with the parlor. A report that says
  * nothing of the broker is the parlor's whole; one that says nothing else
@@ -39,10 +39,9 @@ export const divideReport = (submission: Submission): { readonly there: Submissi
   const observation = submission.observation
   if (observation.kind !== "add" && observation.kind !== "amend") return { there: undefined, here: submission }
   const prizes = observation.attributes["prizes"]
-  const paid = isRows(prizes) ? prizes.filter((row) => row["yen"] !== undefined) : []
+  const paid = isRows(prizes) ? prizes : []
   if (paid.length === 0 && observation.attributes["broker"] === undefined) return { there: undefined, here: submission }
-  const taken = isRows(prizes) ? prizes.map(withoutYen) : []
-  const kept = without({ ...observation.attributes, prizes: taken }, ["broker"])
+  const kept = without({ ...observation.attributes, prizes: paid.map(withoutYen) }, ["broker"])
   const seen: Attributes = without({ prizes: paid, broker: observation.attributes["broker"] ?? "" }, observation.attributes["broker"] === undefined ? ["broker"] : [])
   return observation.kind === "add"
     ? {

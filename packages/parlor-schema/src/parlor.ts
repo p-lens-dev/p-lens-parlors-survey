@@ -137,12 +137,13 @@ const prizeKey = (row: Row): string => `${tierKey(row)}:${String(row["name"])}`
 /**
  * What is wrong with a parlor's special prizes as reported, beyond each
  * cell's kind: a count that is not a whole number, a prize that does not say
- * what it takes — what a broker paid says nothing of a rate without it — or
- * one prize of one corner entered twice.
+ * both what it takes and what the broker paid, neither saying anything of a
+ * rate without the other, or one prize of one corner entered twice.
  */
 const prizesProblem = (rows: readonly Row[]): Problem | undefined => {
   if (rows.some((row) => COUNTS.some((count) => typeof row[count] === "number" && !Number.isInteger(row[count])))) return { field: "prizes", reason: "not-whole" }
   if (rows.some((row) => row["tokens"] === undefined)) return { field: "prizes", reason: "prize-without-count" }
+  if (rows.some((row) => row["yen"] === undefined)) return { field: "prizes", reason: "prize-without-sum" }
   return new Set(rows.map(prizeKey)).size < rows.length ? { field: "prizes", reason: "repeated-prize" } : undefined
 }
 
@@ -344,7 +345,7 @@ const PRIZE_SHOWN = Object.fromEntries(PRIZE_NAMES.map((name) => [name, `${name}
 export const PRIZES: Field = {
   key: "prizes",
   label: "交換率",
-  hint: "景品と必要な交換数、交換所で受け取った額を、景品ごとに 1 行で入れてください。交換率は運営が計算します。薄い数字は例で、入力はされていません。受け取った額が分からなければ空のままにしてください。入力した内容は、確かめずにそのまま公開の記録に載ります",
+  hint: "景品と必要な交換数、交換所で受け取った額を、景品ごとに 1 行で入れてください。交換率は運営が計算します。薄い数字は例で、入力はされていません。どちらの数も、確かめて入れてください。入力した内容は、確かめずにそのまま公開の記録に載ります",
   kind: {
     type: "rows",
     maxCount: 24,
@@ -443,6 +444,7 @@ export const parlorSchema: SurveySchema = {
     "tier-without-rental": "に、貸玉数・貸メダル数が空いている行があります",
     "repeated-tier": "に同じコーナーが 2 回入っています",
     "prize-without-count": "に、必要な玉数・メダル数が空いている行があります",
+    "prize-without-sum": "に、交換所で受け取った額が空いている行があります",
     "repeated-prize": "に同じコーナーの同じ景品が 2 回入っています",
     listed: "はすでに一覧にある店舗の名前です。同じ店舗なら一覧から選んで報告し、別の店舗なら支店名まで入れてください",
   },
