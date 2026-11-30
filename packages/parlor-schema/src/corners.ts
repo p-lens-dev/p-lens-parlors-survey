@@ -12,7 +12,7 @@ export interface Corner {
   readonly tier: string
   /** What one ball or medal costs, in yen: 4 at `4円`. */
   readonly rate: number
-  /** What ¥1,000 usually rents there, in balls or medals (`RENTED_FOR`). A corner that rents otherwise says so in its own report. */
+  /** What ¥1,000 usually rents there, in balls or medals (`RENTED_FOR`): an example to a reporter, never sent for them. */
   readonly rental: number
 }
 

@@ -116,7 +116,7 @@ export const FieldGroup = (props: { readonly label: string; readonly hint?: stri
   </div>
 )
 
-export const inputClass = "w-full rounded-md border border-border bg-surface-input px-3 py-2 text-base text-text-primary placeholder:text-text-muted"
+export const inputClass = "w-full rounded-md border border-border bg-surface-input px-3 py-2 text-base text-text-primary placeholder:text-text-placeholder"
 
 export const TextInput = (props: JSX.InputHTMLAttributes<HTMLInputElement>): JSX.Element => {
   const [own, rest] = splitProps(props, ["class"])

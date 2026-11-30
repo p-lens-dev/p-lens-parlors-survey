@@ -150,13 +150,14 @@ const prizesProblem = (rows: readonly Row[]): Problem | undefined => {
  * What is wrong with a parlor's corners as reported, beyond each cell's
  * kind: a count that is not a whole number, a replay stated by one of its
  * two counts or that deducts less than it pays out — as much is a replay
- * with no fee, and less is never offered — or one corner entered twice. A
- * corner may say as little as that it is there.
+ * with no fee, and less is never offered — a corner that does not say what
+ * it rents, or one corner entered twice.
  */
 const tiersProblem = (rows: readonly Row[]): Problem | undefined => {
   if (rows.some((row) => COUNTS.some((count) => typeof row[count] === "number" && !Number.isInteger(row[count])))) return { field: "tiers", reason: "not-whole" }
   if (rows.some((row) => (row["replayPaidOut"] === undefined) !== (row["replayDeducted"] === undefined))) return { field: "tiers", reason: "replay-half" }
   if (rows.some((row) => Number(row["replayDeducted"]) < Number(row["replayPaidOut"]))) return { field: "tiers", reason: "replay-gain" }
+  if (rows.some((row) => row["rental"] === undefined)) return { field: "tiers", reason: "tier-without-rental" }
   return new Set(rows.map(tierKey)).size < rows.length ? { field: "tiers", reason: "repeated-tier" } : undefined
 }
 
@@ -267,11 +268,17 @@ const MOST_YEN = 100_000
 /** The corners as a row chooses one, by what the form calls each. */
 const CORNER_OPTIONS = CORNERS.map((corner) => corner.label)
 
+/** What ¥1,000 usually rents at the corner a row chose, shown in its empty count. */
+const usualRental = (row: Readonly<Record<string, string>>): string | undefined => {
+  const corner = cornerCalled(row["corner"])
+  return corner === undefined ? undefined : String(corner.rental)
+}
+
 /**
  * A parlor's corners as a report states them, a corner a row: chosen from
- * the corners there are, with what ¥1,000 rents — written in as the corner
- * is chosen, since most parlors rent as the corner usually does, and typed
- * over where the parlor rents otherwise. Few corners take a fee on a replay,
+ * the corners there are, with what ¥1,000 rents — always typed, the usual
+ * count only shown in the empty cell, so that what is sent is what the
+ * reporter saw and not what the form wrote. Few corners take a fee on a replay,
  * so its two counts are put away until asked for, and so are the most a
  * member may replay in a day and whether they may share what they hold
  * with a companion, which a reporter seldom knows.
@@ -279,15 +286,15 @@ const CORNER_OPTIONS = CORNERS.map((corner) => corner.label)
 const TIERS: Field = {
   key: "tiers",
   label: "料金",
-  hint: "分かるコーナーだけで構いません。貸し数は 1,000 円あたりで、ふつうの数が入ります。違うときだけ直してください。再プレイ上限は 1 日に再プレイできる数です。持玉共有（分割）は、連れの人と持玉を分け合えるかです。これから変わると掲示されている内容なら、下の「確認した日」に変わる日（半年先まで）を入れてください",
+  hint: "分かるコーナーだけで構いません。貸し数は 1,000 円あたりの数を、店舗で確かめて入れてください。薄い数字はふつうの数の例で、入力はされていません。再プレイ上限は 1 日に再プレイできる数です。持玉共有（分割）は、連れの人と持玉を分け合えるかです。これから変わると掲示されている内容なら、下の「確認した日」に変わる日（半年先まで）を入れてください",
   kind: {
     type: "rows",
     maxCount: CORNERS.length,
     add: "料金を行追加",
     tucks: { replay: { add: "再プレイ手数料を追加", away: "再プレイ手数料をやめる" }, cap: { add: "再プレイ上限を追加", away: "再プレイ上限をやめる" }, share: { add: "持玉共有（分割）を追加", away: "持玉共有（分割）をやめる" } },
     columns: [
-      { key: "corner", label: "遊技コーナー", kind: { type: "choice", options: CORNER_OPTIONS, breaks: CORNER_BREAKS }, required: true, fills: Object.fromEntries(CORNERS.map((corner) => [corner.label, { rental: String(corner.rental) }] as const)) },
-      { key: "rental", label: "貸し数", kind: { type: "number", min: 1, max: MOST_TOKENS }, required: false, labelBy: { column: "corner", labels: wordsByCorner({ pachinko: "貸玉数", pachislot: "貸メダル数" }) } },
+      { key: "corner", label: "遊技コーナー", kind: { type: "choice", options: CORNER_OPTIONS, breaks: CORNER_BREAKS }, required: true },
+      { key: "rental", label: "貸し数", kind: { type: "number", min: 1, max: MOST_TOKENS }, required: false, labelBy: { column: "corner", labels: wordsByCorner({ pachinko: "貸玉数", pachislot: "貸メダル数" }) }, placeholderBy: usualRental },
       { key: "replayPaidOut", label: "再プレイ払出", kind: { type: "number", min: 1, max: MOST_TOKENS }, required: false, tucked: "replay" },
       { key: "replayDeducted", label: "再プレイ減数", kind: { type: "number", min: 1, max: MOST_TOKENS }, required: false, tucked: "replay" },
       { key: "replayCap", label: "再プレイ上限", kind: { type: "number", min: 1, max: MOST_TOKENS, unbounded: NO_REPLAY_CAP }, required: false, tucked: "cap", labelBy: { column: "corner", labels: wordsByCorner({ pachinko: "再プレイ上限玉数", pachislot: "再プレイ上限メダル数" }) } },
@@ -300,33 +307,34 @@ const TIERS: Field = {
 
 /**
  * What a broker usually pays for each of the prizes a report chooses from,
- * written in as the prize is chosen, there to be typed over where the
- * broker pays otherwise.
+ * shown in the empty sum as an example and never written in: what is sent
+ * is what the reporter was paid.
  */
-const PRIZE_YEN = {
-  大: { yen: "5000" },
-  中: { yen: "1000" },
-  小: { yen: "500" },
-  極小: { yen: "100" },
-} as const satisfies Readonly<Record<string, Readonly<Record<string, string>>>>
+const PRIZE_YEN = { 大: 5000, 中: 1000, 小: 500, 極小: 100 } as const satisfies Readonly<Record<string, number>>
 
 /** The prizes a report chooses from, by the names parlors most often give them, the largest first. */
 const PRIZE_NAMES = ["大", "中", "小", "極小"] as const satisfies readonly (keyof typeof PRIZE_YEN)[]
 
+/** What a broker usually pays for the prize a row chose, shown in its empty sum. */
+const usualYen = (row: Readonly<Record<string, string>>): string | undefined => {
+  const name = PRIZE_NAMES.find((candidate) => candidate === row["name"])
+  return name === undefined ? undefined : String(PRIZE_YEN[name])
+}
+
 /**
- * What a prize's sum comes to in balls or medals at par — the yen paid over
- * what one costs at the corner — shown in the empty count of a row that
- * names a corner and a sum, for a reporter to see what the parlor takes
- * beside it.
+ * What a prize's sum — the one typed, or the usual one — comes to in balls
+ * or medals at par, the yen paid over what one costs at the corner: shown
+ * in the empty count, for a reporter to see what the parlor takes beside it.
  */
 const tokensAtPar = (row: Readonly<Record<string, string>>): string | undefined => {
   const corner = cornerCalled(row["corner"])
-  const yen = Number(row["yen"] ?? "")
+  const typed = (row["yen"] ?? "").trim()
+  const yen = Number(typed === "" ? usualYen(row) : typed)
   return corner === undefined || !(yen > 0) ? undefined : String(Math.round(yen / corner.rate))
 }
 
 /** Each prize as the form shows it: with what a broker usually pays for it. */
-const PRIZE_SHOWN = Object.fromEntries(PRIZE_NAMES.map((name) => [name, `${name}(${PRIZE_YEN[name].yen})`] as const))
+const PRIZE_SHOWN = Object.fromEntries(PRIZE_NAMES.map((name) => [name, `${name}(${String(PRIZE_YEN[name])})`] as const))
 
 /**
  * A parlor's special prizes as a report states them, a prize of a corner a
@@ -336,7 +344,7 @@ const PRIZE_SHOWN = Object.fromEntries(PRIZE_NAMES.map((name) => [name, `${name}
 export const PRIZES: Field = {
   key: "prizes",
   label: "交換率",
-  hint: "景品と必要な交換数、交換所で受け取った額を、景品ごとに 1 行で入れてください。交換率は運営が計算します。受け取った額にはふつうの額が入るので、違うときだけ直してください。入力した内容は、確かめずにそのまま公開の記録に載ります",
+  hint: "景品と必要な交換数、交換所で受け取った額を、景品ごとに 1 行で入れてください。交換率は運営が計算します。薄い数字は例で、入力はされていません。受け取った額が分からなければ空のままにしてください。入力した内容は、確かめずにそのまま公開の記録に載ります",
   kind: {
     type: "rows",
     maxCount: 24,
@@ -344,8 +352,8 @@ export const PRIZES: Field = {
     columns: [
       { key: "corner", label: "遊技コーナー", kind: { type: "choice", options: CORNER_OPTIONS, breaks: CORNER_BREAKS }, required: true },
       { key: "tokens", label: "必要な交換数", kind: { type: "number", min: 1, max: MOST_TOKENS }, required: false, labelBy: { column: "corner", labels: wordsByCorner({ pachinko: "必要な玉数", pachislot: "必要なメダル数" }) }, placeholderBy: tokensAtPar },
-      { key: "name", label: "景品の名前", kind: { type: "choice", options: PRIZE_NAMES, shown: PRIZE_SHOWN }, required: true, initial: "大", fills: PRIZE_YEN },
-      { key: "yen", label: "交換所で受け取った額", kind: { type: "number", min: 1, max: MOST_YEN, unit: "円" }, required: false },
+      { key: "name", label: "景品の名前", kind: { type: "choice", options: PRIZE_NAMES, shown: PRIZE_SHOWN }, required: true, initial: "大" },
+      { key: "yen", label: "交換所で受け取った額", kind: { type: "number", min: 1, max: MOST_YEN, unit: "円" }, required: false, placeholderBy: usualYen },
     ],
   },
   required: false,
@@ -432,6 +440,7 @@ export const parlorSchema: SurveySchema = {
     "not-whole": "の数は整数で入れてください",
     "replay-half": "の再プレイは、払出と減数の両方を入れてください",
     "replay-gain": "の再プレイ減数は、再プレイ払出と同じか、それより多い数を入れてください",
+    "tier-without-rental": "に、貸玉数・貸メダル数が空いている行があります",
     "repeated-tier": "に同じコーナーが 2 回入っています",
     "prize-without-count": "に、必要な玉数・メダル数が空いている行があります",
     "repeated-prize": "に同じコーナーの同じ景品が 2 回入っています",

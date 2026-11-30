@@ -8,13 +8,13 @@ position for stands, one that has closed, or a name or reading to
 correct.
 A report may also say, where the reporter knows them, a parlor's corners and
 their rates — each corner chosen from the corners there are, 4円パチンコ or
-20円スロット, with what it rents at written in as it is chosen, what it
+20円スロット, with what it rents at, always typed, what it
 replays at, the most it replays in a day and whether a member may share their
 balls or medals with a companion — and its special prizes, each kind with the balls or medals the
 parlor takes for it and what the broker (特殊景品交換所, the booth that buys
-special prizes) paid the reporter for it — written in from the prize's name,
-100 for 極小, 500 for 小, 1000 for 中 and 5000 for 大, and typed over where the
-broker paid otherwise — and the broker's name where it has
+special prizes) paid the reporter for it — typed where it is known, the
+usual 100 for 極小, 500 for 小, 1000 for 中 and 5000 for 大 only shown in the
+empty cell — and the broker's name where it has
 one, with a sum or without. No report is refused for how it was known or for
 its day: what is set down says both, with the moment it was taken, for
 whoever reads it to choose what to trust. It is one report, published apart: the corners, and what each prize
@@ -23,7 +23,7 @@ broker, and its name, which is not the parlor's, in a
 repository of its own,
 [p-lens-brokers](https://github.com/p-lens-dev/p-lens-brokers) — not as a rate,
 but as a thing a player saw happen on a day. A row of a prize is refused
-without the balls or medals it takes. The server divides the report in
+without the balls or medals it takes, and a corner without what it rents. The server divides the report in
 two, and no yen is filed in the parlor list's issue. What was seen at a listed
 parlor is added to p-lens-brokers' `data/observations.jsonl` as the report is
 taken, a line a row — or a line of the broker's name alone where the report
