@@ -37,22 +37,29 @@ describe("searchSubjects", () => {
 })
 
 describe("a nickname", () => {
-  test("is sent under a pseudonym made for the report alone, one the server takes", () => {
+  test("is sent under a pseudonym made for the report alone, one the server takes", async () => {
     const draft = { ...draftFor(aedSchema, "gone", subject("node/1", "梅田駅"), "2026-10-04"), nickname: "バク勝ち必勝マン", cc0: true, notCopied: true }
-    const made = contributorFor(draft.nickname)
-    expect(contributorFor(draft.nickname)).not.toBe(made)
+    const made = await contributorFor(draft.nickname, 1_790_000_000_000)
+    expect(await contributorFor(draft.nickname, 1_790_000_000_001)).not.toBe(made)
     const read = readEnvelope(envelopeOf(aedSchema, draft, made, undefined), JUDGING)
     expect(read.ok ? read.value.submission.provenance : read.error).toMatchObject({ contributor: made, nickname: "バク勝ち必勝マン" })
   })
 
-  test("leaves the device's own pseudonym to reports without one", () => {
+  test("can be held against its pseudonym, which keeps its hash after the moment", async () => {
+    const hashIn = async (nickname: string, now: number): Promise<string> => (await contributorFor(nickname, now)).slice(14)
+    expect(await hashIn(" バク勝ち必勝マン ", 1_790_000_000_000)).toBe(await hashIn("バク勝ち必勝マン", 1_790_000_099_999))
+    expect(await hashIn("バク負け必敗マン", 1_790_000_000_000)).not.toBe(await hashIn("バク勝ち必勝マン", 1_790_000_000_000))
+    expect((await contributorFor("バク勝ち必勝マン", 0)).startsWith("00000000-0000-7")).toBe(true)
+  })
+
+  test("leaves the device's own pseudonym to reports without one", async () => {
     const kept = new Map<string, string>()
     const before = Object.getOwnPropertyDescriptor(globalThis, "localStorage")
     Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => kept.set(key, value) } })
     try {
-      const own = contributorFor(" ")
-      expect(contributorFor("")).toBe(own)
-      expect(contributorFor("バク勝ち必勝マン")).not.toBe(own)
+      const own = await contributorFor(" ", 0)
+      expect(await contributorFor("", 1)).toBe(own)
+      expect(await contributorFor("バク勝ち必勝マン", 0)).not.toBe(own)
       expect([...kept.values()]).toEqual([own])
     } finally {
       if (before === undefined) Reflect.deleteProperty(globalThis, "localStorage")

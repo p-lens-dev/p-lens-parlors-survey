@@ -34,7 +34,8 @@ and how.
   that nothing was copied from a map service or another database.
 - **Pseudonymous.** A contributor is a UUID the device makes for itself. A
   person may write a nickname, and only then is the report published under one;
-  it goes under a UUID made for that report alone, so the nickname does not name
+  it goes under a UUIDv7 made for that report alone, of its time and the
+  nickname's hash, so the nickname does not name
   the device's other reports. A nickname is in the issue and its record, never
   in the OpenStreetMap note.
 - **Nothing stored.** The server judges a report and files it; the issue is

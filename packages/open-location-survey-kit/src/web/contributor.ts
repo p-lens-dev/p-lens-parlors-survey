@@ -33,8 +33,16 @@ const contributorId = (): string => {
 
 /**
  * The pseudonym a report is sent under: the device's own, or, where the
- * person wrote a nickname, one made for that report alone. A nickname beside the
- * device's pseudonym would name whoever sent all its other reports, those
+ * person wrote a nickname, one made for that report alone. A nickname beside
+ * the device's pseudonym would name whoever sent all its other reports, those
  * sent without one too.
+ *
+ * The one made is a UUIDv7 of the moment, with the SHA-256 of the nickname
+ * where its 74 random bits would be. The nickname cannot be read back from
+ * it, but a nickname can be held against it; and since the moment is another
+ * for each report, reports under one nickname still have each their own.
  */
-export const contributorFor = (nickname: string): string => (nickname.trim() === "" ? contributorId() : uuidv7(Date.now(), crypto.getRandomValues(new Uint8Array(16))))
+export const contributorFor = async (nickname: string, now: number): Promise<string> => {
+  const name = nickname.trim()
+  return name === "" ? contributorId() : uuidv7(now, new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(name))))
+}
