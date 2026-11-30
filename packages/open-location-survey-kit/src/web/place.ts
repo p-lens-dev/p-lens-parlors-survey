@@ -127,6 +127,16 @@ export const paneOf = (type: Place["type"]): Pane => {
 }
 
 /**
+ * The last step of a trail, before the one it is at, that has no detail open:
+ * the list or the map, and not the map a report's position is placed on.
+ * Nothing where the trail is not known to have one.
+ */
+export const stepUnder = (trail: readonly (Place | undefined)[], step: number): number | undefined => {
+  const found = trail.slice(0, step).findLastIndex((place) => place?.type === "list" || place?.type === "map")
+  return found === -1 ? undefined : found
+}
+
+/**
  * The reports a listed thing can take, in the order offered: where it is
  * while it has no position, and what the list has wrong of it once it has.
  */

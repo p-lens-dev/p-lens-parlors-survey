@@ -11,7 +11,7 @@ import { blocksOfMarkdown } from "../src/web/markdown"
 import { answeredAddress, callerAddress, returnAddressOf } from "../src/web/caller"
 import { keptStands } from "../src/web/list"
 import { narrowOffered, valuesOfJsonl } from "../src/web/offered"
-import { addressOf, findOf, paneOf, parentOf, placeOf, reportsOn, showingOf, type Place } from "../src/web/place"
+import { addressOf, findOf, paneOf, parentOf, placeOf, reportsOn, showingOf, stepUnder, type Place } from "../src/web/place"
 import { comparable, searchSubjects } from "../src/web/search"
 import { aedSchema, CONTRIBUTOR, correctedSchema, JUDGING } from "./fixtures"
 
@@ -449,6 +449,16 @@ describe("places", () => {
     expect(parentOf({ type: "report", kind: "amend", id: "node/1" })).toEqual({ type: "subject", id: "node/1" })
     expect(parentOf({ type: "report", kind: "add", id: undefined })).toEqual({ type: "list" })
     expect(parentOf({ type: "subject", id: "node/1" })).toEqual({ type: "list" })
+  })
+
+  test("closing the detail leads under all of it, to the list or the map it was opened over", () => {
+    const [list, map] = [{ type: "list" } as const, { type: "map" } as const]
+    const looked = (id: string): Place => ({ type: "subject", id })
+    const trail: readonly (Place | undefined)[] = [list, map, looked("a"), { type: "report", kind: "locate", id: "a" }, { type: "placing", kind: "locate", id: "a" }, looked("b")]
+    expect([2, 3, 4, 5].map((step) => stepUnder(trail, step))).toEqual([1, 1, 1, 1])
+    expect(stepUnder([list, looked("a")], 1)).toBe(0)
+    expect(stepUnder([looked("a")], 0)).toBeUndefined()
+    expect(stepUnder([undefined, undefined, looked("a")], 2)).toBeUndefined()
   })
 
   test("a place shows the listed thing it names", () => {

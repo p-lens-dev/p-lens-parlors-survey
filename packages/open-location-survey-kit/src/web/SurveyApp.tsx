@@ -94,7 +94,8 @@ const listErrorText = (error: ListError, words: Words): string => (error.type ==
  * taking the window whole, so going on is a navigation, the back button walks
  * back through them, and the corner's button is a back button too. Panes out
  * of sight stay mounted, so the list comes back scrolled where it was left and
- * the map where it was.
+ * the map where it was. Closing the detail is not going back: it closes
+ * however many screens of it were walked through.
  *
  * What the survey is, in a few lines, is not a screen: it is a card that drops
  * from the title bar's far corner over whichever screen is showing, and going
@@ -166,6 +167,12 @@ const Survey = (props: { readonly config: SurveyConfig; readonly list: SurveyLis
 
   const report = (kind: ObservationKind, subject: ListedSubject | undefined): void => {
     navigation.go({ type: "report", kind, id: subject?.id })
+  }
+
+  /** Shows a listed thing: in place of another being looked at, so that looking at one after another does not pile them up. */
+  const look = (id: string): void => {
+    if (showing().type === "subject") navigation.replace({ type: "subject", id })
+    else navigation.go({ type: "subject", id })
   }
 
   const addFromList = (): void => {
@@ -265,7 +272,7 @@ const Survey = (props: { readonly config: SurveyConfig; readonly list: SurveyLis
       arrangement={arrangement()}
       sideOpen={sideOpen()}
       auxOpen={auxOpen()}
-      onAuxClose={navigation.back}
+      onAuxClose={navigation.close}
       closeLabel={config.words.ui.close}
       titles={
         <TitleBar
@@ -317,7 +324,7 @@ const Survey = (props: { readonly config: SurveyConfig; readonly list: SurveyLis
             callerNote={config.callers !== undefined && callerWaiting(config.callers) ? config.callers.note : undefined}
             query={query()}
             onQuery={setQuery}
-            onPick={(subject) => navigation.go({ type: "subject", id: subject.id })}
+            onPick={(subject) => look(subject.id)}
             onAdd={config.schema.observations.includes("add") ? addFromList : undefined}
             onLocate={lookAround}
           />
@@ -368,7 +375,7 @@ const Survey = (props: { readonly config: SurveyConfig; readonly list: SurveyLis
           placing={showing().type === "placing"}
           focus={focus()}
           onSelect={(id) => {
-            if (showing().type !== "placing") navigation.go({ type: "subject", id })
+            if (showing().type !== "placing") look(id)
           }}
           onCenter={(point) => (held.center = point)}
         />

@@ -1,6 +1,6 @@
 import { createSignal, onCleanup, type Accessor } from "solid-js"
 
-import { addressOf, parentOf, placeOf, samePlace, type Place } from "./place"
+import { addressOf, parentOf, placeOf, samePlace, stepUnder, type Place } from "./place"
 
 export interface Navigation {
   readonly place: Accessor<Place>
@@ -10,6 +10,8 @@ export interface Navigation {
   readonly replace: (place: Place) => void
   /** Go back through the history, or to the place above this one when the history starts here. */
   readonly back: () => void
+  /** Close the detail, however many screens of it were walked through: to the list or the map it was opened over. */
+  readonly close: () => void
 }
 
 const stepOf = (state: unknown): number => (typeof state === "object" && state !== null && "step" in state && typeof state.step === "number" ? state.step : 0)
@@ -63,5 +65,11 @@ export const createNavigation = (): Navigation => {
     else replace(parentOf(place()))
   }
 
-  return { place, go, replace, back }
+  const close = (): void => {
+    const under = stepUnder(held.trail, held.step)
+    if (under === undefined) replace({ type: "list" })
+    else window.history.go(under - held.step)
+  }
+
+  return { place, go, replace, back, close }
 }
