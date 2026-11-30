@@ -140,14 +140,16 @@ render(
       config={{
         schema: aedSchema,
         words: japanese,
-        branding: { title, description, privacy, operatorUrl, dataLink, listAttribution },
+        branding: { title, description, privacy, operatorUrl, dataLink, listAttribution, otherAttributions },
         listBase: "https://list.example/",
         listFiles: ["aeds.jsonl"],
+        approximate: undefined,
         basemap: GSI_PALE,
         start: { latitude: 36.2, longitude: 137.8, zoom: 4.6 },
         groupField: undefined,
         summarize: (subject) => String(subject.attributes["address"] ?? ""),
         linkOf: () => undefined,
+        positionCreditOf: () => undefined,
         turnstileKey: undefined,
         callers: undefined,
       }}

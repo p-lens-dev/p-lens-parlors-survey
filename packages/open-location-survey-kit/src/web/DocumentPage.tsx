@@ -147,6 +147,7 @@ export const LicensesPage = (props: { readonly config: SurveyConfig; readonly on
         <ul class="flex flex-col gap-1 text-sm text-text-secondary [&_a]:text-accent [&_a]:underline">
           <li innerHTML={props.config.basemap.attribution} />
           <li innerHTML={props.config.branding.listAttribution} />
+          <For each={props.config.branding.otherAttributions}>{(attribution) => <li innerHTML={attribution} />}</For>
         </ul>
       </Section>
       <Show when={credits()} fallback={<p class="text-sm text-text-muted">{words.ui.creditsLoading}</p>}>

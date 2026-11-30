@@ -23,4 +23,8 @@ export const branding = {
   reportsUrl: "https://github.com/p-lens-dev/p-lens-parlors/issues",
   /** HTML naming where the list comes from and under what licence, shown on the map. */
   listAttribution: '店舗 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> (ODbL)',
+  /** HTML naming what else the page shows comes from, whose terms do not ask for it on the map: shown on the page of licences. */
+  otherAttributions: [
+    'おおよその位置：「街区レベル位置参照情報」「大字・町丁目レベル位置参照情報」（令和7年、<a href="https://nlftp.mlit.go.jp/isj/" target="_blank" rel="noreferrer">位置参照情報ダウンロードサービス</a>（国土交通省）、<a href="https://www.digital.go.jp/resources/open_data/public_data_license_v1.0" target="_blank" rel="noreferrer">PDL1.0</a>）をもとに P-Lens contributors 作成。<a href="https://github.com/p-lens-dev/p-lens-parlors#readme" target="_blank" rel="noreferrer">使えると判断した根拠</a>',
+  ],
 }

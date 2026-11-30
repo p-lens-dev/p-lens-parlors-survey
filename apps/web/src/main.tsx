@@ -50,6 +50,7 @@ const config: SurveyConfig = {
   branding: { ...branding, privacy },
   listBase: import.meta.env.VITE_LIST_URL,
   listFiles: ["parlors.jsonl", "unplaced.jsonl"],
+  approximate: { file: "approximate.jsonl", stands: (subject, line) => line["address"] === `${text(subject, "prefecture")}${text(subject, "address")}` },
   offered: {},
   basemap: GSI_PALE,
   start: { latitude: 36.2, longitude: 137.8, zoom: 4.6 },

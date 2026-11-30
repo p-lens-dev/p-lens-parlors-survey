@@ -46,6 +46,9 @@ const NARROW_BELOW = 768
 const PLACING_ZOOM = 18
 const AROUND_ZOOM = 15
 
+/** How near to about where a thing is a pin is taken for the map not having been moved from there, in metres. */
+const UNMOVED_METRES = 3
+
 /** A GPS fix counts as where the position came from only while the map still sits on it, to within a few metres. */
 const GPS_TOLERANCE_METRES = 3
 
@@ -115,6 +118,7 @@ const Survey = (props: { readonly config: SurveyConfig; readonly list: SurveyLis
   const held: { center: MapPoint; gps: MapPoint | undefined } = { center: { latitude: config.start.latitude, longitude: config.start.longitude }, gps: undefined }
   const today = localDay(new Date())
   const subjects = createMemo(() => new Map([...props.list.placed, ...props.list.unplaced, ...met()].map((subject) => [subject.id, subject] as const)))
+  const drawn = createMemo(() => [...props.list.placed, ...props.list.unplaced.filter((subject) => subject.approximate !== undefined)])
   const named = createMemo(() => showingOf(navigation.place(), subjects(), config.schema))
   const showing = (): Showing => named() ?? { type: "list" }
 
@@ -151,6 +155,7 @@ const Survey = (props: { readonly config: SurveyConfig; readonly list: SurveyLis
     if (subject === undefined) return
     setMarked(subject.id)
     if (subject.position !== undefined) setFocus({ point: subject.position, zoom: 17, stamp: Date.now() })
+    else if (subject.approximate !== undefined) setFocus({ point: subject.approximate, zoom: AROUND_ZOOM, stamp: Date.now() })
   })
 
   const wide = (): boolean => arrangement() === "wide"
@@ -182,14 +187,22 @@ const Survey = (props: { readonly config: SurveyConfig; readonly list: SurveyLis
     return located
   }
 
-  const decide = (draft: Draft): void => {
+  /**
+   * Takes the map's centre as the position, but not where the map was taken to
+   * be about the thing and has not been moved from: that was worked out, and
+   * would be sent as seen.
+   */
+  const decide = (draft: Draft): "decided" | "unmoved" => {
     const center = held.center
     const byGps = held.gps !== undefined && metresBetween(held.gps, center) <= GPS_TOLERANCE_METRES
+    const about = draft.subject?.approximate
+    if (!byGps && about !== undefined && metresBetween(about, center) <= UNMOVED_METRES) return "unmoved"
     const position = byGps
       ? { latitude: center.latitude, longitude: center.longitude, method: "gps" as const, basemap: undefined }
       : { latitude: center.latitude, longitude: center.longitude, method: "pin" as const, basemap: config.basemap.id }
     setWork({ draft: { ...draft, position }, sending: { type: "editing" } })
     navigation.go(reportPlace(draft))
+    return "decided"
   }
 
   const send = async (draft: Draft): Promise<void> => {
@@ -319,7 +332,7 @@ const Survey = (props: { readonly config: SurveyConfig; readonly list: SurveyLis
                   config={config}
                   subject={current().subject}
                   onReport={(kind) => report(kind, current().subject)}
-                  onShowMap={!wide() && current().subject.position !== undefined ? () => navigation.go({ type: "map" }) : undefined}
+                  onShowMap={!wide() && (current().subject.position ?? current().subject.approximate) !== undefined ? () => navigation.go({ type: "map" }) : undefined}
                 />
               )}
             </Match>
@@ -350,7 +363,7 @@ const Survey = (props: { readonly config: SurveyConfig; readonly list: SurveyLis
           basemap={config.basemap}
           attribution={config.branding.listAttribution}
           start={{ point: config.start, zoom: config.start.zoom, stamp: 0 }}
-          subjects={props.list.placed}
+          subjects={drawn()}
           selectedId={marked()}
           placing={showing().type === "placing"}
           focus={focus()}
@@ -383,7 +396,7 @@ export const SurveyApp = (props: { readonly config: SurveyConfig }): JSX.Element
   if (props.config.callers !== undefined) rememberCaller(window.location.search, props.config.callers)
   const find = findOf(window.location.search)
   const navigation = createNavigation()
-  const [list] = createResource(() => readSurveyList(props.config.listBase, props.config.listFiles, props.config.schema))
+  const [list] = createResource(() => readSurveyList(props.config.listBase, props.config.listFiles, props.config.schema, props.config.approximate))
   const [offers] = createResource(() => readOffers(props.config.offered))
   const loaded = (): SurveyList | undefined => {
     const read = list()

@@ -94,6 +94,7 @@ From `VITE_LIST_URL`:
 ```jsonl
 parlors.jsonl    {"id", "name", "reading", "keywords"?, "prefecture", "address", "lat", "lon", "positionedBy"?}   placed, as app.p-lens.jp reads it
 unplaced.jsonl   {"id", "name", "reading", "prefecture", "address"?, "officialUrl"?}           no position yet
+approximate.jsonl {"id", "address", "lat", "lon", "precision"}   about where a parlor is, worked out from that address: a question mark on the map, never a position
 ```
 
 ## Sent from app.p-lens.jp, and back

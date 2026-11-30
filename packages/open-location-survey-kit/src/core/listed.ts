@@ -8,10 +8,12 @@ export interface ListedSubject {
   readonly id: string
   readonly name: string
   readonly position: { readonly latitude: number; readonly longitude: number } | undefined
+  /** About where it is, worked out and not seen, for a thing with no position: for showing, and never a position of its own. */
+  readonly approximate?: { readonly latitude: number; readonly longitude: number }
   readonly attributes: Attributes
 }
 
-const jsonOf = (line: string): unknown => {
+export const jsonOf = (line: string): unknown => {
   try {
     return JSON.parse(line)
   } catch {
@@ -22,7 +24,7 @@ const jsonOf = (line: string): unknown => {
 const isAttributeValue = (value: unknown): value is AttributeValue =>
   typeof value === "string" || typeof value === "number" || typeof value === "boolean" || (Array.isArray(value) && value.every((item) => typeof item === "string"))
 
-const isOnEarth = (latitude: unknown, longitude: unknown): latitude is number =>
+export const isOnEarth = (latitude: unknown, longitude: unknown): latitude is number =>
   typeof latitude === "number" && typeof longitude === "number" && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180
 
 const subjectOf = (line: string, nameField: string): ListedSubject | undefined => {

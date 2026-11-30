@@ -100,6 +100,10 @@ export interface Words {
     readonly goneOnHint: string
     readonly officialPage: string
     readonly noPositionYet: string
+    /** Of a thing shown about where it is, in place of `noPositionYet`. */
+    readonly approximateOnly: string
+    /** Where a position would be placed just where the map went to be about the thing. */
+    readonly placeMoveFirst: string
     /** Before the nickname of whoever reported where a thing is. */
     readonly positionCredit: string
     readonly optional: string
@@ -226,6 +230,8 @@ export const japanese: Words = {
     goneOnHint: "日がわからなければ空のままにしてください。",
     officialPage: "運営者の公式ページ",
     noPositionYet: "まだ地図上の座標がわかっていません。",
+    approximateOnly: "地図の位置はおおよそです。正確な位置情報がわかっていません。情報提供をお願いします。",
+    placeMoveFirst: "いまの位置はおおよそです。地図を動かして、実際の入口に合わせてください。",
     positionCredit: "座標情報提供者: ",
     optional: "（任意）",
     addRow: "行を追加",

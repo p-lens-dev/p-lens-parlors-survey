@@ -54,7 +54,7 @@ export const SubjectPanel = (props: {
           )}
         </Show>
         <Show when={props.subject.position === undefined}>
-          <p class="mt-1 rounded-md bg-surface-3 px-3 py-2 text-sm text-warning">{words.ui.noPositionYet}</p>
+          <p class="mt-1 rounded-md bg-surface-3 px-3 py-2 text-sm text-warning">{props.subject.approximate === undefined ? words.ui.noPositionYet : words.ui.approximateOnly}</p>
         </Show>
       </div>
       <Show when={props.onShowMap}>

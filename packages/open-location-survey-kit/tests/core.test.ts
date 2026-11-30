@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 
 import { alikeOf } from "../src/core/alike"
 import { subjectUnknown } from "../src/core/known"
+import { withApproximate } from "../src/core/approximate"
 import { subjectsOfJsonl, type ListedSubject } from "../src/core/listed"
 import { nameTaken } from "../src/core/namesake"
 import { readEnvelope } from "../src/core/observation"
@@ -231,6 +232,20 @@ describe("subjectsOfJsonl", () => {
       ["b", "新大阪駅", true],
     ])
     expect(subjects[0]?.attributes).toEqual({ name: "梅田駅", access: "24時間" })
+  })
+})
+
+describe("withApproximate", () => {
+  const listed = subjectsOfJsonl(['{"id":"a","name":"梅田駅","lat":34.7,"lon":135.5}', '{"id":"b","name":"新大阪駅","floor":1}', '{"id":"c","name":"難波駅","floor":1}', '{"id":"d","name":"天王寺駅"}'].join("\n"), aedSchema)
+  const text = ['{"id":"a","lat":34.6,"lon":135.4,"floor":1}', '{"id":"b","lat":34.73,"lon":135.49,"floor":1}', '{"id":"c","lat":34.66,"lon":135.5,"floor":2}', '{"id":"d","lat":134.6,"lon":135.5}', "not json"].join("\n")
+  const read = withApproximate(listed, text, (subject, line) => subject.attributes["floor"] === line["floor"])
+
+  test("says about where a thing with no position is, and of no other", () => {
+    expect(read.map((subject) => subject.approximate)).toEqual([undefined, { latitude: 34.73, longitude: 135.49 }, undefined, undefined])
+  })
+
+  test("is never a position", () => {
+    expect(read.map((subject) => subject.position)).toEqual(listed.map((subject) => subject.position))
   })
 })
 

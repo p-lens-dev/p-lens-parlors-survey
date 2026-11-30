@@ -6,12 +6,13 @@ import { Button, CloseButton } from "./controls"
 type Locating = { readonly type: "idle" } | { readonly type: "locating" } | { readonly type: "failed" }
 
 /** What floats over the map's corner while a position is placed under its crosshair, kept low so the map it is placed on stays in sight on a phone. */
-export const PlacingPanel = (props: { readonly words: Words; readonly onLocate: () => Promise<boolean>; readonly onDecide: () => void; readonly onClose: () => void }): JSX.Element => {
+export const PlacingPanel = (props: { readonly words: Words; readonly onLocate: () => Promise<boolean>; readonly onDecide: () => "decided" | "unmoved"; readonly onClose: () => void }): JSX.Element => {
   const [locating, setLocating] = createSignal<Locating>({ type: "idle" })
   const locate = async (): Promise<void> => {
     setLocating({ type: "locating" })
     setLocating((await props.onLocate()) ? { type: "idle" } : { type: "failed" })
   }
+  const [decision, setDecision] = createSignal<"decided" | "unmoved">("decided")
   const words = props.words.ui
   return (
     <div class="flex flex-col gap-1.5">
@@ -23,11 +24,16 @@ export const PlacingPanel = (props: { readonly words: Words; readonly onLocate: 
       <Show when={locating().type === "failed"}>
         <p class="text-xs text-negative">{words.gpsFailed}</p>
       </Show>
+      <Show when={decision() === "unmoved"}>
+        <p class="text-xs text-negative" role="alert">
+          {words.placeMoveFirst}
+        </p>
+      </Show>
       <div class="flex gap-2">
         <Button size="compact" class="min-w-0 flex-1 truncate" onClick={() => void locate()} disabled={locating().type === "locating"}>
           {locating().type === "locating" ? words.locating : words.useGps}
         </Button>
-        <Button tone="primary" size="compact" class="min-w-0 flex-1 truncate" onClick={() => props.onDecide()}>
+        <Button tone="primary" size="compact" class="min-w-0 flex-1 truncate" onClick={() => setDecision(props.onDecide())}>
           {words.placeHere}
         </Button>
       </div>

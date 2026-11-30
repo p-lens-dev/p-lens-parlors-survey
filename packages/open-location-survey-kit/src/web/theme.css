@@ -29,7 +29,9 @@
   --negative: #da373c;
   --warning: #a8650a;
   --focus-ring: #00a8fc;
-  --pin: #da373c;
+  --pin: #248046;
+  --pin-approximate: #f0b232;
+  --pin-approximate-mark: #3b2a00;
   --pin-selected: #5865f2;
   --pin-outline: #ffffff;
 }
@@ -57,7 +59,9 @@
     --negative: #f23f43;
     --warning: #f0b232;
     --focus-ring: #00a8fc;
-    --pin: #f23f43;
+    --pin: #23a55a;
+    --pin-approximate: #f0b232;
+    --pin-approximate-mark: #3b2a00;
     --pin-selected: #8891f7;
     --pin-outline: #ffffff;
   }

@@ -7,6 +7,7 @@ export const parlorWords: Words = {
   goneOn: "閉店日",
   ui: {
     ...japanese.ui,
+    approximateOnly: "地図の位置は、住所から割り出したおおよそのものです。正確な位置情報がわかっていません。情報提供をお願いします。",
     tellMore: "料金や通称も知らせる",
     restUnsent: "入力した料金や通称などは、まだ送っていません。続けて送ってください。",
     restLater: "この報告で送るのは座標です。入力した料金や通称などは、このあと続けて送れます。",

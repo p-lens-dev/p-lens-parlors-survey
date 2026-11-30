@@ -8,18 +8,20 @@
 
 - [parlors.jsonl](https://parlors.p-lens.jp/parlors.jsonl): 座標のわかっている店舗。1 行に 1 店舗の JSON で、`id`、`name`（店名）、`reading`（ひらがなの読み）、`prefecture`（都道府県）、`address`（都道府県より後ろの住所）、`lat`・`lon`（WGS84）を持ちます
 - [unplaced.jsonl](https://parlors.p-lens.jp/unplaced.jsonl): 座標がまだわかっていない店舗。`id`、`name`、`reading`、`prefecture` と、わかる場合は `address` を持ちます
+- [approximate.jsonl](https://parlors.p-lens.jp/approximate.jsonl): 住所から割り出したおおよその位置。確かめた位置ではなく、店舗の座標としては使えません。`id`、元の `address`、`lat`・`lon`、`precision`（`block` は街区、`town` は町丁目の代表点）を持ちます
 - [店舗一覧のリポジトリ](https://github.com/p-lens-dev/p-lens-parlors): 項目の定義、出典、編集の方針
 
 ## ライセンスと出典
 
-- 店舗一覧は ODbL のもとで公開しています。座標は OpenStreetMap（© OpenStreetMap contributors, ODbL）に拠ります
+- 店舗一覧は ODbL のもとで公開しています。座標は OpenStreetMap（© OpenStreetMap contributors, ODbL）と現地などからの報告に拠ります
+- おおよその位置は「位置参照情報」（国土交通省）をもとに P-Lens contributors が作成したものです
 - 地図は国土地理院の地理院タイルです
 - 報告は CC0 で提供されます。Google マップなどの地図サービスや、ほかのサイト・データベースから写した情報は受け付けていません
 
 ## 画面
 
 - [一覧と検索](https://survey.p-lens.jp/): 店名・読みで探す。都道府県で絞り込める
-- [地図](https://survey.p-lens.jp/map): 座標のわかっている全店舗
+- [地図](https://survey.p-lens.jp/map): 座標のわかっている全店舗と、おおよその位置だけがわかる店舗
 - [新規登録](https://survey.p-lens.jp/report?kind=add): 一覧にない店舗を知らせる
 
 ## 報告のしくみ

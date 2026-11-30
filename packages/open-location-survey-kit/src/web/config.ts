@@ -1,3 +1,4 @@
+import type { ApproximateStands } from "../core/approximate"
 import type { Basemap } from "../core/basemaps"
 import type { ListedSubject } from "../core/listed"
 import type { SurveySchema } from "../core/schema"
@@ -25,6 +26,8 @@ export interface SurveyBranding {
   readonly reportsUrl: string
   /** HTML naming where the list comes from and under what licence, shown on the map. */
   readonly listAttribution: string
+  /** HTML naming what else the page shows comes from, where its terms do not ask for it on the map: shown on the page of licences. */
+  readonly otherAttributions: readonly string[]
 }
 
 /** A piece of software the page is made of, as it declares itself: the notice and the licence that are to be reproduced. */
@@ -46,6 +49,12 @@ export interface Credits {
   readonly packages: readonly Credit[]
 }
 
+/** The file, beside the list's, that says about where things with no position are, and whether a line of it still holds. */
+export interface ApproximateSource {
+  readonly file: string
+  readonly stands: ApproximateStands
+}
+
 /** Everything a survey page is made of besides the kit itself. */
 export interface SurveyConfig {
   readonly schema: SurveySchema
@@ -55,6 +64,8 @@ export interface SurveyConfig {
   readonly listBase: string | undefined
   /** The list's JSONL files, read and merged in order. */
   readonly listFiles: readonly string[]
+  /** Where it is published about where things with no position are; none shows only positions. */
+  readonly approximate: ApproximateSource | undefined
   /** Where the text fields that offer what others have already given read it from, by field key. */
   readonly offered: Readonly<Record<string, OfferedSource>>
   readonly basemap: Basemap
