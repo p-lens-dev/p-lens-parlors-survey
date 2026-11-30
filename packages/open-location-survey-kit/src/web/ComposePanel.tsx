@@ -9,7 +9,7 @@ import { Button, Check, CloseButton, FieldBox, FieldGroup, inputClass, TextInput
 import { OfferedInput } from "./OfferedInput"
 import type { Offers } from "./offered"
 import { createDebounced } from "./debounce"
-import { asksNames, dayAfter, blankValue, fieldsCorrected, listedValue, newRow, readingFor, readingWritten, restOf, rowAfter, rowSettled, saysSomething, tuckOut, typedColumns, withoutTuck, withTuck, type Draft, type DraftValue, type RowDraft } from "./draft"
+import { asksNames, dayAfter, blankValue, fieldsCorrected, listedValue, needsPosition, newRow, readingFor, readingWritten, restOf, rowAfter, rowSettled, saysSomething, tuckOut, typedColumns, withoutTuck, withTuck, type Draft, type DraftValue, type RowDraft } from "./draft"
 import { loadReader } from "./reading"
 import { Turnstile } from "./Turnstile"
 
@@ -584,7 +584,8 @@ const AlikeAsked = (props: {
 /**
  * The form a report is written in, whatever it reports: the fields its kind
  * needs, a position when it places something, how it was learned, the day,
- * and the two consents.
+ * and the two consents. Until it has the position it needs, what sends it
+ * leads to the map instead, and is drawn as a lesser button.
  */
 export const ComposePanel = (props: {
   readonly config: SurveyConfig
@@ -711,7 +712,7 @@ export const ComposePanel = (props: {
       <Show
         when={props.sending.type === "asking" ? props.sending : undefined}
         fallback={
-          <Button type="submit" tone="primary" disabled={props.sending.type === "sending"}>
+          <Button type="submit" tone={needsPosition(props.config.schema, props.draft) ? "outline" : "primary"} disabled={props.sending.type === "sending"}>
             {props.sending.type === "sending" ? words.ui.sending : words.ui.send}
           </Button>
         }
