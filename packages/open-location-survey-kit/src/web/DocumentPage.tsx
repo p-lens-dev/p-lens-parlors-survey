@@ -146,6 +146,7 @@ export const LicensesPage = (props: { readonly config: SurveyConfig; readonly on
       <Section heading={words.ui.mapAndData}>
         <ul class="flex flex-col gap-1 text-sm text-text-secondary [&_a]:text-accent [&_a]:underline">
           <li innerHTML={props.config.basemap.attribution} />
+          <For each={props.config.basemap.derivedFrom}>{(source) => <li innerHTML={source} />}</For>
           <li innerHTML={props.config.branding.listAttribution} />
           <For each={props.config.branding.otherAttributions}>{(attribution) => <li innerHTML={attribution} />}</For>
         </ul>
