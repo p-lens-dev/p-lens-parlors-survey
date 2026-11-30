@@ -37,7 +37,8 @@ and how.
   it goes under a UUIDv7 made for that report alone, of its time and the
   nickname's hash, so the nickname does not name
   the device's other reports. A nickname is in the issue and its record, never
-  in the OpenStreetMap note.
+  in the OpenStreetMap note. A list may credit it with a thing's position, and
+  the page shows it there (`positionCreditOf`).
 - **Nothing stored.** The server judges a report and files it; the issue is
   the record.
 

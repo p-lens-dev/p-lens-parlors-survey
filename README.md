@@ -92,7 +92,7 @@ can reach it.
 From `VITE_LIST_URL`:
 
 ```jsonl
-parlors.jsonl    {"id", "name", "reading", "keywords"?, "prefecture", "address", "lat", "lon"}   placed, as app.p-lens.jp reads it
+parlors.jsonl    {"id", "name", "reading", "keywords"?, "prefecture", "address", "lat", "lon", "positionedBy"?}   placed, as app.p-lens.jp reads it
 unplaced.jsonl   {"id", "name", "reading", "prefecture", "address"?, "officialUrl"?}           no position yet
 ```
 

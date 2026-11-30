@@ -45,6 +45,14 @@ export const SubjectPanel = (props: {
             </a>
           )}
         </Show>
+        <Show when={props.subject.position === undefined ? undefined : props.config.positionCreditOf(props.subject)}>
+          {(nickname) => (
+            <p class="break-words text-xs text-text-muted">
+              {words.ui.positionCredit}
+              {nickname()}
+            </p>
+          )}
+        </Show>
         <Show when={props.subject.position === undefined}>
           <p class="mt-1 rounded-md bg-surface-3 px-3 py-2 text-sm text-warning">{words.ui.noPositionYet}</p>
         </Show>

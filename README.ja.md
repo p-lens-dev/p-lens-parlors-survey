@@ -52,7 +52,7 @@ Worker は、報告が人から来たことをどう確かめるかが決まる�
 `VITE_LIST_URL` から読みます。
 
 ```jsonl
-parlors.jsonl    {"id", "name", "reading", "keywords"?, "prefecture", "address", "lat", "lon"}   配置済み。app.p-lens.jp が読むのと同じもの
+parlors.jsonl    {"id", "name", "reading", "keywords"?, "prefecture", "address", "lat", "lon", "positionedBy"?}   配置済み。app.p-lens.jp が読むのと同じもの
 unplaced.jsonl   {"id", "name", "reading", "prefecture", "address"?, "officialUrl"?}           座標がまだない店舗
 ```
 

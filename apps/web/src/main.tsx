@@ -56,6 +56,7 @@ const config: SurveyConfig = {
   groupField: "prefecture",
   summarize: (subject) => `${text(subject, "prefecture")}${text(subject, "address")}`,
   linkOf: (subject) => text(subject, "officialUrl") || undefined,
+  positionCreditOf: (subject) => text(subject, "positionedBy") || undefined,
   readingModel,
   turnstileKey: import.meta.env.VITE_TURNSTILE_SITE_KEY || undefined,
   callers: callerOrigins.length === 0 ? undefined : { origins: callerOrigins, note: branding.callerNote, answerOf },

@@ -66,6 +66,8 @@ export interface SurveyConfig {
   readonly summarize: (subject: ListedSubject) => string
   /** The page its operator publishes about it, if the list knows one. */
   readonly linkOf: (subject: ListedSubject) => string | undefined
+  /** The nickname of whoever reported where it is, if the list credits one. */
+  readonly positionCreditOf: (subject: ListedSubject) => string | undefined
   /** Where the model a field's reading is read from another by is (`readsFrom`); none leaves every reading to be typed. */
   readonly readingModel: string | undefined
   /** A Cloudflare Turnstile site key; none shows no challenge. */

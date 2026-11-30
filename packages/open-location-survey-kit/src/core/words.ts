@@ -100,6 +100,8 @@ export interface Words {
     readonly goneOnHint: string
     readonly officialPage: string
     readonly noPositionYet: string
+    /** Before the nickname of whoever reported where a thing is. */
+    readonly positionCredit: string
     readonly optional: string
     readonly addRow: string
     readonly removeRow: string
@@ -224,6 +226,7 @@ export const japanese: Words = {
     goneOnHint: "日がわからなければ空のままにしてください。",
     officialPage: "運営者の公式ページ",
     noPositionYet: "まだ地図上の座標がわかっていません。",
+    positionCredit: "座標情報提供者: ",
     optional: "（任意）",
     addRow: "行を追加",
     removeRow: "この行を削除",
