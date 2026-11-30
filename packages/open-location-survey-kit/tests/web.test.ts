@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 
 import type { ListedSubject } from "../src/core/listed"
 import { readEnvelope } from "../src/core/observation"
-import { columnLabel, columnPlaceholder, type Column, type Field } from "../src/core/schema"
+import { columnAsked, columnLabel, columnPlaceholder, columnUnit, tuckAdd, type Column, type Field } from "../src/core/schema"
 import { dayAfter, draftFor, envelopeOf, listedValue, localDay, needsPosition, newRow, readingFor, readingWritten, restOf, rowAfter, rowSettled, saysSomething, turnedTo } from "../src/web/draft"
 import { copyrightIn, repositoryPage } from "../src/vite/credits"
 import { clampSize } from "../src/web/frame/resize"
@@ -185,7 +185,7 @@ describe("drafts", () => {
         type: "rows",
         maxCount: 3,
         columns: [
-          { key: "size", label: "大きさ", kind: { type: "choice", options: ["大", "小"], shown: { 大: "大(500)", 小: "小(300)" } }, required: true, initial: "大", fills: { 大: { price: "500" }, 小: { price: "300" } } },
+          { key: "size", label: "大きさ", kind: { type: "choice", options: ["大", "小"], notes: { 大: "（500円）", 小: "（300円）" } }, required: true, initial: "大", fills: { 大: { price: "500" }, 小: { price: "300" } } },
           { key: "price", label: "値段", kind: { type: "number" }, required: false },
         ],
       },
@@ -232,6 +232,18 @@ describe("drafts", () => {
   test("a column is called by other words where the row's other column calls for them", () => {
     const count: Column = { key: "count", label: "数", kind: { type: "number" }, required: false, labelBy: { column: "of", labels: { 本: "本数", 枚: "枚数" } } }
     expect([columnLabel(count, {}), columnLabel(count, { of: "本" }), columnLabel(count, { of: "個" })]).toEqual(["数", "本数", "数"])
+  })
+
+  test("a column is asked for by a question where the row's other column calls for one, its label kept, and counted in the unit it calls for", () => {
+    const price: Column = { key: "price", label: "値段", kind: { type: "number" }, required: false, askedBy: { column: "of", labels: { 本: "100円でない場合" } }, unitBy: { column: "of", units: { 枚: "枚" } } }
+    expect([columnAsked(price, { of: "本" }), columnLabel(price, { of: "本" }), columnAsked(price, {})]).toEqual(["100円でない場合", "値段", "値段"])
+    expect([columnUnit(price, { of: "枚" }), columnUnit(price, { of: "本" })]).toEqual(["枚", undefined])
+    expect(columnUnit({ ...price, kind: { type: "number", unit: "円" } }, { of: "本" })).toBe("円")
+  })
+
+  test("a group put away is brought out by other words where the row's other column calls for them", () => {
+    const tuck = { add: "値段を追加", addBy: { column: "of", labels: { 本: "100円でない場合" } }, away: "値段をやめる" }
+    expect([tuckAdd(tuck, { of: "本" }), tuckAdd(tuck, { of: "枚" }), tuckAdd(tuck, {})]).toEqual(["100円でない場合", "値段を追加", "値段を追加"])
   })
 
   test("the last day a report may be of is so many days on, across a month's end", () => {

@@ -48,5 +48,5 @@ export const CORNER_BREAKS: readonly number[] = CORNER_GROUPS.slice(0, -1).map((
 /** The corner a row of a report chose, by what the form calls it. */
 export const cornerCalled = (label: unknown): Corner | undefined => CORNERS.find((corner) => corner.label === label)
 
-/** Words by corner, one for each game: what a count is called in a row of that corner. */
+/** Words by corner, one for each game: what a count is called, or counted in, in a row of that corner. */
 export const wordsByCorner = (words: Readonly<Record<Corner["game"], string>>): Readonly<Record<string, string>> => Object.fromEntries(CORNERS.map((corner) => [corner.label, words[corner.game]] as const))

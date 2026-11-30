@@ -137,13 +137,11 @@ const prizeKey = (row: Row): string => `${tierKey(row)}:${String(row["name"])}`
 /**
  * What is wrong with a parlor's special prizes as reported, beyond each
  * cell's kind: a count that is not a whole number, a prize that does not say
- * both what it takes and what the broker paid, neither saying anything of a
- * rate without the other, or one prize of one corner entered twice.
+ * what it takes, or one prize of one corner entered twice.
  */
 const prizesProblem = (rows: readonly Row[]): Problem | undefined => {
   if (rows.some((row) => COUNTS.some((count) => typeof row[count] === "number" && !Number.isInteger(row[count])))) return { field: "prizes", reason: "not-whole" }
   if (rows.some((row) => row["tokens"] === undefined)) return { field: "prizes", reason: "prize-without-count" }
-  if (rows.some((row) => row["yen"] === undefined)) return { field: "prizes", reason: "prize-without-sum" }
   return new Set(rows.map(prizeKey)).size < rows.length ? { field: "prizes", reason: "repeated-prize" } : undefined
 }
 
@@ -162,6 +160,12 @@ const tiersProblem = (rows: readonly Row[]): Problem | undefined => {
   return new Set(rows.map(tierKey)).size < rows.length ? { field: "tiers", reason: "repeated-tier" } : undefined
 }
 
+/** A prize with what the broker paid for it: the sum typed, or the one its name was chosen with. */
+const withSum = (row: Row): Row => {
+  const usual = usualYen(row)
+  return row["yen"] !== undefined || usual === undefined ? row : { ...row, yen: usual }
+}
+
 /**
  * Attributes without a broker's name that names nothing — spaces or marks
  * alone, such as 「、」 — which is no name to keep, and is left out rather
@@ -177,7 +181,8 @@ const withoutUnnamedBroker = (attributes: Attributes): Attributes => {
  * branch, a reading and search words that are not junk, an address down
  * to the municipality and the street number, in the prefecture chosen, and
  * corners that read as corners. A broker's name that names nothing is
- * left out.
+ * left out, and a prize that names no sum is of the sum its name was chosen
+ * with.
  */
 export const refineParlor = (sent: Attributes): Result<Attributes, readonly Problem[]> => {
   const attributes = withoutUnnamedBroker(sent)
@@ -198,7 +203,7 @@ export const refineParlor = (sent: Attributes): Result<Attributes, readonly Prob
     isRows(prizes) ? prizesProblem(prizes) : undefined,
   ].filter((problem): problem is Problem => problem !== undefined)
   if (problems.length > 0) return Err(problems)
-  return Ok(settledAddress?.ok ? { ...attributes, address: settledAddress.value } : attributes)
+  return Ok({ ...attributes, ...(settledAddress?.ok ? { address: settledAddress.value } : {}), ...(isRows(prizes) ? { prizes: prizes.map(withSum) } : {}) })
 }
 
 const nameKey = (name: string): string =>
@@ -307,19 +312,28 @@ const TIERS: Field = {
 }
 
 /**
- * What a broker usually pays for each of the prizes a report chooses from,
- * shown in the empty sum as an example and never written in: what is sent
- * is what the reporter was paid.
+ * What a broker usually pays for each of the prizes a report chooses from.
+ * A prize is chosen with it in sight, and the sum is typed only where the
+ * broker paid another, so a row that names no sum is of this one.
  */
 const PRIZE_YEN = { 大: 5000, 中: 1000, 小: 500, 極小: 100 } as const satisfies Readonly<Record<string, number>>
 
 /** The prizes a report chooses from, by the names parlors most often give them, the largest first. */
 const PRIZE_NAMES = ["大", "中", "小", "極小"] as const satisfies readonly (keyof typeof PRIZE_YEN)[]
 
-/** What a broker usually pays for the prize a row chose, shown in its empty sum. */
-const usualYen = (row: Readonly<Record<string, string>>): string | undefined => {
+/** What a broker usually pays for the prize a row chose. */
+const usualYen = (row: Readonly<Record<string, unknown>>): number | undefined => {
   const name = PRIZE_NAMES.find((candidate) => candidate === row["name"])
-  return name === undefined ? undefined : String(PRIZE_YEN[name])
+  return name === undefined ? undefined : PRIZE_YEN[name]
+}
+
+/** What a sum short of the usual one is shown as, in hundredths of it: 2% less. */
+const SHORT_OF_USUAL = 98
+
+/** An example of a sum other than the usual one for the prize a row chose, shown in its empty sum and never sent. The smallest prize has none. */
+const sumShortOfUsual = (row: Readonly<Record<string, string>>): string | undefined => {
+  const usual = usualYen(row)
+  return usual === undefined || row["name"] === "極小" ? undefined : String((usual * SHORT_OF_USUAL) / 100)
 }
 
 /**
@@ -334,8 +348,11 @@ const tokensAtPar = (row: Readonly<Record<string, string>>): string | undefined 
   return corner === undefined || !(yen > 0) ? undefined : String(Math.round(yen / corner.rate))
 }
 
-/** Each prize as the form shows it: with what a broker usually pays for it. */
-const PRIZE_SHOWN = Object.fromEntries(PRIZE_NAMES.map((name) => [name, `${name}(${String(PRIZE_YEN[name])})`] as const))
+/** What the form shows after each prize: what a broker usually pays for it. */
+const PRIZE_NOTES = Object.fromEntries(PRIZE_NAMES.map((name) => [name, `（${String(PRIZE_YEN[name])}円相当）`] as const))
+
+/** What the sum is asked for as, and the button that brings it out says, by the prize chosen: only where it is not the one the prize is shown with. */
+const SUM_ASKED = Object.fromEntries(PRIZE_NAMES.map((name) => [name, `景品1枚が${String(PRIZE_YEN[name])}円でない場合の手入力`] as const))
 
 /**
  * A parlor's special prizes as a report states them, a prize of a corner a
@@ -345,16 +362,17 @@ const PRIZE_SHOWN = Object.fromEntries(PRIZE_NAMES.map((name) => [name, `${name}
 export const PRIZES: Field = {
   key: "prizes",
   label: "交換率",
-  hint: "景品と必要な交換数、交換所で受け取った額を、景品ごとに 1 行で入れてください。交換率は運営が計算します。薄い数字は例で、入力はされていません。どちらの数も、確かめて入れてください。入力した内容は、確かめずにそのまま公開の記録に載ります",
+  hint: "景品と必要な数を、景品ごとに 1 行で入れてください。交換所で受け取った額が景品の種類の（ ）内の額と違うときだけ、その額を手入力してください。空欄なら（ ）内の額として記録します。交換率は運営が計算します。薄い数字は例で、入力はされていません。必要な数は、確かめて入れてください。入力した内容は、確かめずにそのまま公開の記録に載ります",
   kind: {
     type: "rows",
     maxCount: 24,
     add: "交換率を行追加",
+    tucks: { sum: { add: "交換所で受け取った額の手入力", addBy: { column: "name", labels: SUM_ASKED }, away: "手入力をやめる" } },
     columns: [
+      { key: "name", label: "景品の種類", kind: { type: "choice", options: PRIZE_NAMES, notes: PRIZE_NOTES }, required: true, initial: "大", ownLine: "half" },
       { key: "corner", label: "遊技コーナー", kind: { type: "choice", options: CORNER_OPTIONS, breaks: CORNER_BREAKS }, required: true },
-      { key: "tokens", label: "必要な交換数", kind: { type: "number", min: 1, max: MOST_TOKENS }, required: false, labelBy: { column: "corner", labels: wordsByCorner({ pachinko: "必要な玉数", pachislot: "必要なメダル数" }) }, placeholderBy: tokensAtPar },
-      { key: "name", label: "景品の名前", kind: { type: "choice", options: PRIZE_NAMES, shown: PRIZE_SHOWN }, required: true, initial: "大" },
-      { key: "yen", label: "交換所で受け取った額", kind: { type: "number", min: 1, max: MOST_YEN, unit: "円" }, required: false, placeholderBy: usualYen },
+      { key: "tokens", label: "必要な数", kind: { type: "number", min: 1, max: MOST_TOKENS }, required: false, unitBy: { column: "corner", units: wordsByCorner({ pachinko: "玉", pachislot: "枚" }) }, placeholderBy: tokensAtPar },
+      { key: "yen", label: "交換所で受け取った額", kind: { type: "number", min: 1, max: MOST_YEN, unit: "円" }, required: false, askedBy: { column: "name", labels: SUM_ASKED }, placeholderBy: sumShortOfUsual, ownLine: "whole", tucked: "sum" },
     ],
   },
   required: false,
@@ -444,7 +462,6 @@ export const parlorSchema: SurveySchema = {
     "tier-without-rental": "に、貸玉数・貸メダル数が空いている行があります",
     "repeated-tier": "に同じコーナーが 2 回入っています",
     "prize-without-count": "に、必要な玉数・メダル数が空いている行があります",
-    "prize-without-sum": "に、交換所で受け取った額が空いている行があります",
     "repeated-prize": "に同じコーナーの同じ景品が 2 回入っています",
     listed: "はすでに一覧にある店舗の名前です。同じ店舗なら一覧から選んで報告し、別の店舗なら支店名まで入れてください",
   },

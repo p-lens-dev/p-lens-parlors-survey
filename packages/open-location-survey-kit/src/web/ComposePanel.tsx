@@ -1,9 +1,9 @@
-import { createEffect, createMemo, createSignal, For, Index, Match, on, Show, Switch, type JSX } from "solid-js"
+import { createEffect, createMemo, createSignal, For, Index, Match, on, Show, splitProps, Switch, type JSX } from "solid-js"
 
 import type { ListedSubject } from "../core/listed"
 import type { Source } from "../core/observation"
 import { problemText } from "../core/problem-text"
-import { columnLabel, columnPlaceholder, type Column, type Field, type ObservationKind, type Problem } from "../core/schema"
+import { columnAsked, columnPlaceholder, columnUnit, kindUnit, tuckAdd, type Column, type Field, type ObservationKind, type Problem } from "../core/schema"
 import type { SurveyConfig } from "./config"
 import { Button, Check, CloseButton, FieldBox, FieldGroup, inputClass, TextInput } from "./controls"
 import { OfferedInput } from "./OfferedInput"
@@ -23,10 +23,40 @@ export type Sending =
 /** The line drawn among a choice's options: an option that cannot be chosen, since a line itself shows in no phone's picker. */
 const OPTION_BREAK = "──────"
 
+/** A select whose options have notes lends its box no width: its chosen option is drawn over it, narrower than the select takes itself to be. */
+const NOTED_SELECT = "w-0! min-w-full"
+
+/**
+ * A select whose chosen option is drawn over, its note smaller, since a
+ * select shows all of its text in one size: its own is left unpainted — by
+ * its fill, as its arrow takes its colour — and its list painted as any.
+ */
+const DRAWN_OVER = "[-webkit-text-fill-color:transparent] [&>option]:[-webkit-text-fill-color:currentcolor]"
+
+/** A number's input, with the unit it is counted in, where it has one, small at its right end. */
+const NumberInput = (props: JSX.InputHTMLAttributes<HTMLInputElement> & { readonly kind: Field["kind"]; readonly unit: string | undefined }): JSX.Element => {
+  const [own, rest] = splitProps(props, ["kind", "unit"])
+  return (
+    <div class="relative">
+      <TextInput
+        {...rest}
+        type="number"
+        inputMode="decimal"
+        min={own.kind.type === "number" ? own.kind.min : undefined}
+        max={own.kind.type === "number" ? own.kind.max : undefined}
+        class={own.unit === undefined ? "" : "pr-8"}
+      />
+      <Show when={own.unit}>{(unit) => <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-text-muted">{unit()}</span>}</Show>
+    </div>
+  )
+}
+
 const FieldInput = (props: {
   readonly field: Field
   readonly value: DraftValue | undefined
   readonly placeholder?: string | undefined
+  /** The unit a number is counted in, where it is not its kind's. */
+  readonly unit?: string | undefined
   /** What others have already given for it, offered as it is typed. */
   readonly offers?: readonly string[] | undefined
   readonly onChange: (value: DraftValue) => void
@@ -36,19 +66,29 @@ const FieldInput = (props: {
     <Switch>
       <Match when={props.field.kind.type === "choice" ? props.field.kind : undefined}>
         {(kind) => (
-          <select class={inputClass} value={text()} onChange={(event) => props.onChange(event.currentTarget.value)}>
-            <option value="">—</option>
-            <For each={kind().options}>
-              {(option, at) => (
-                <>
-                  <Show when={kind().breaks?.includes(at())}>
-                    <option disabled>{OPTION_BREAK}</option>
-                  </Show>
-                  <option value={option}>{kind().shown?.[option] ?? option}</option>
-                </>
+          <div class="grid">
+            <select class={`col-start-1 row-start-1 ${inputClass} ${kind().notes === undefined ? "" : NOTED_SELECT} ${kind().notes?.[text()] === undefined ? "" : DRAWN_OVER}`} value={text()} onChange={(event) => props.onChange(event.currentTarget.value)}>
+              <option value="">—</option>
+              <For each={kind().options}>
+                {(option, at) => (
+                  <>
+                    <Show when={kind().breaks?.includes(at())}>
+                      <option disabled>{OPTION_BREAK}</option>
+                    </Show>
+                    <option value={option}>{`${option}${kind().notes?.[option] ?? ""}`}</option>
+                  </>
+                )}
+              </For>
+            </select>
+            <Show when={kind().notes?.[text()]}>
+              {(note) => (
+                <span class="pointer-events-none col-start-1 row-start-1 self-center whitespace-nowrap pl-4 pr-7 text-base text-text-primary" aria-hidden="true">
+                  {text()}
+                  <span class="text-xs">{note()}</span>
+                </span>
               )}
-            </For>
-          </select>
+            </Show>
+          </div>
         )}
       </Match>
       <Match when={props.field.kind.type === "flag"}>
@@ -57,11 +97,9 @@ const FieldInput = (props: {
       <Match when={props.field.kind.type === "number" && props.field.kind.unbounded !== undefined ? props.field.kind.unbounded : undefined}>
         {(unbounded) => (
           <div class="grid grid-cols-2 items-center gap-2">
-            <TextInput
-              type="number"
-              inputMode="decimal"
-              min={props.field.kind.type === "number" ? props.field.kind.min : undefined}
-              max={props.field.kind.type === "number" ? props.field.kind.max : undefined}
+            <NumberInput
+              kind={props.field.kind}
+              unit={props.unit ?? kindUnit(props.field.kind)}
               placeholder={props.placeholder}
               aria-label={props.field.label}
               disabled={text() === unbounded()}
@@ -75,7 +113,7 @@ const FieldInput = (props: {
         )}
       </Match>
       <Match when={props.field.kind.type === "number" ? props.field.kind : undefined}>
-        {(kind) => <TextInput type="number" inputMode="decimal" min={kind().min} max={kind().max} placeholder={props.placeholder} value={text()} onInput={(event) => props.onChange(event.currentTarget.value)} />}
+        {(kind) => <NumberInput kind={kind()} unit={props.unit ?? kindUnit(props.field.kind)} placeholder={props.placeholder} value={text()} onInput={(event) => props.onChange(event.currentTarget.value)} />}
       </Match>
       <Match when={props.field.kind.type === "text" && props.offers !== undefined && props.offers.length > 0 ? props.offers : undefined}>
         {(offers) => <OfferedInput value={text()} offers={offers()} placeholder={props.placeholder} onChange={props.onChange} />}
@@ -99,24 +137,27 @@ const LabelledInput = (props: { readonly kind: Field["kind"]; readonly label: st
   </Show>
 )
 
-/** A column's label over its cell in one row, with its unit. */
-const cellLabel = (column: Column, row: RowDraft): string => `${columnLabel(column, row)}${column.kind.type === "number" && column.kind.unit !== undefined ? `（${column.kind.unit}）` : ""}`
-
 type RowsKind = Extract<Field["kind"], { readonly type: "rows" }>
 
 /** A field's kind, where it is a table. */
 const rowsOf = (field: Field): RowsKind | undefined => (field.kind.type === "rows" ? field.kind : undefined)
 
-/** One cell of a row under its label, a number with a box for no bound across the row. A text that fills other cells says when what it holds has stood still. */
+/** The room a cell takes in its row's two columns: half a line beside another, half a line alone, more where what it shows is longer, or the whole of one. */
+const cellRoom = (column: Column): string => {
+  if (isUnbounded(column.kind) || column.ownLine === "whole") return "col-span-2"
+  return column.ownLine === "half" ? "col-span-2 w-fit min-w-[calc(50%-0.25rem)] max-w-full" : ""
+}
+
+/** One cell of a row under its label, one that takes the whole line, or a number with a box for no bound, across the row. A text that fills other cells says when what it holds has stood still. */
 const Cell = (props: { readonly column: Column; readonly row: RowDraft; readonly onChange: (value: string) => void; readonly onSettled: () => void }): JSX.Element => {
   if (props.column.kind.type === "text" && props.column.fills !== undefined) {
     const settled = createDebounced(() => props.row[props.column.key] ?? "")
     createEffect(on(settled, () => props.onSettled(), { defer: true }))
   }
   return (
-    <div class={isUnbounded(props.column.kind) ? "col-span-2" : ""}>
-      <LabelledInput kind={props.column.kind} label={cellLabel(props.column, props.row)}>
-        <FieldInput field={{ ...props.column, label: cellLabel(props.column, props.row), amendable: false }} value={props.row[props.column.key] ?? ""} placeholder={columnPlaceholder(props.column, props.row)} onChange={(value) => props.onChange(typeof value === "string" ? value : "")} />
+    <div class={cellRoom(props.column)}>
+      <LabelledInput kind={props.column.kind} label={columnAsked(props.column, props.row)}>
+        <FieldInput field={{ ...props.column, label: columnAsked(props.column, props.row), amendable: false }} value={props.row[props.column.key] ?? ""} placeholder={columnPlaceholder(props.column, props.row)} unit={columnUnit(props.column, props.row)} onChange={(value) => props.onChange(typeof value === "string" ? value : "")} />
       </LabelledInput>
     </div>
   )
@@ -124,7 +165,7 @@ const Cell = (props: { readonly column: Column; readonly row: RowDraft; readonly
 
 /**
  * A table a person adds rows to. Each row is its columns' cells two
- * abreast, so a row of four is two lines on a phone; the columns few rows
+ * abreast, or one to a line where it has a line of its own; the columns few rows
  * need are put away behind a small button each group, brought out by it and
  * put away again, emptied, by the ✕ beside them. A row added holds its
  * columns' initial values. A row has nothing to remove it by: one left
@@ -170,7 +211,7 @@ const RowsInput = (props: {
                   fallback={
                     <div>
                       <button type="button" class="text-xs text-accent underline underline-offset-2" onClick={() => setBrought([...brought(), `${String(at)}:${group}`])}>
-                        {words.add}
+                        {tuckAdd(words, row())}
                       </button>
                     </div>
                   }
@@ -199,9 +240,9 @@ const RowsInput = (props: {
   )
 }
 
-/** A field's label as the form shows it: with its unit, and marked when a new thing may leave it out. */
+/** A field's label as the form shows it: marked when a new thing may leave it out. */
 const labelOf = (field: Field, draft: Draft, optional: string): string =>
-  `${field.label}${field.kind.type === "number" && field.kind.unit !== undefined ? `（${field.kind.unit}）` : ""}${draft.kind === "add" && !field.required ? optional : ""}`
+  `${field.label}${draft.kind === "add" && !field.required ? optional : ""}`
 
 /** Whether a field's value as the form holds it says anything. */
 const filled = (value: DraftValue | undefined): boolean => (typeof value === "string" ? value !== "" : value === true || (Array.isArray(value) && value.length > 0))

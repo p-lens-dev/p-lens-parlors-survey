@@ -32,6 +32,17 @@ export interface Column {
    */
   readonly labelBy?: { readonly column: string; readonly labels: Readonly<Record<string, string>> }
   /**
+   * What the form asks for it as, by what another column of the row holds,
+   * where a question says more than its label: a price asked for only where
+   * it is not the usual one. A record calls it by its label. A row whose
+   * other column holds none of them is asked by its label.
+   */
+  readonly askedBy?: { readonly column: string; readonly labels: Readonly<Record<string, string>> }
+  /** The unit its value is counted in, by what another column of the row holds, shown after the value in the form and in a record. A row whose other column holds none of them shows its kind's unit, if that has one. */
+  readonly unitBy?: { readonly column: string; readonly units: Readonly<Record<string, string>> }
+  /** How its cell takes a line of its own in the form: across the whole of it, or at its half, more only where what it shows is longer, with nothing beside it. Left out, it shares a line with another. */
+  readonly ownLine?: "whole" | "half"
+  /**
    * What each of its values writes into other cells of the row, by their
    * column: the usual value, there to be typed over where the thing
    * differs. A choice writes as it is chosen, into a cell left empty or
@@ -49,6 +60,25 @@ export const columnPlaceholder = (column: Column, row: Readonly<Record<string, s
 
 /** A column's label in one row: its other words where the row's other column calls for them. */
 export const columnLabel = (column: Column, row: Readonly<Record<string, unknown>>): string => column.labelBy?.labels[String(row[column.labelBy.column] ?? "")] ?? column.label
+
+/** What the form asks for a column as in one row: its question where the row's other column calls for one, or its label. */
+export const columnAsked = (column: Column, row: Readonly<Record<string, unknown>>): string => column.askedBy?.labels[String(row[column.askedBy.column] ?? "")] ?? columnLabel(column, row)
+
+/** The unit a kind of value is counted in, where it has one. */
+export const kindUnit = (kind: FieldKind): string | undefined => (kind.type === "number" ? kind.unit : undefined)
+
+/** The unit a column's value is counted in in one row, where it has one there: the one the row's other column calls for, or its kind's. */
+export const columnUnit = (column: Column, row: Readonly<Record<string, unknown>>): string | undefined => column.unitBy?.units[String(row[column.unitBy.column] ?? "")] ?? kindUnit(column.kind)
+
+/** A group of columns put away until asked for: what the button that brings it out says, in a row whose other column calls for other words those, and what the one that puts it away again is called. */
+export interface Tuck {
+  readonly add: string
+  readonly addBy?: { readonly column: string; readonly labels: Readonly<Record<string, string>> }
+  readonly away: string
+}
+
+/** What the button that brings a group out says in one row. */
+export const tuckAdd = (tuck: Tuck, row: Readonly<Record<string, unknown>>): string => tuck.addBy?.labels[String(row[tuck.addBy.column] ?? "")] ?? tuck.add
 
 /**
  * What kind of value a field takes. `kana` is a reading in hiragana, katakana
@@ -71,8 +101,8 @@ export type FieldKind =
       readonly options: readonly string[]
       /** Where the form draws a line among the options, before the option at each of these places: the ones most choose set apart from the rarer. */
       readonly breaks?: readonly number[]
-      /** What the form shows for an option in place of the option itself — a size with its usual price — the option being what is sent and kept. */
-      readonly shown?: Readonly<Record<string, string>>
+      /** What the form shows after an option, in smaller type where it is the one chosen — a size's usual price — the option alone being what is sent and kept. */
+      readonly notes?: Readonly<Record<string, string>>
     }
   | { readonly type: "words"; readonly maxCount: number; readonly maxLength: number }
   | {
@@ -91,7 +121,7 @@ export type FieldKind =
       /** What the button that adds a row says, where the form's own words for it do not say enough. */
       readonly add?: string
       /** The groups of columns put away until asked for, by key: what the button that brings one out says, and what the one that puts it away again is called. */
-      readonly tucks?: Readonly<Record<string, { readonly add: string; readonly away: string }>>
+      readonly tucks?: Readonly<Record<string, Tuck>>
     }
   | { readonly type: "photo" }
 

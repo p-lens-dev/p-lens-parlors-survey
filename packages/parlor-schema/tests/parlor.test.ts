@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { columnLabel, columnPlaceholder, readAttributes, type Column } from "open-location-survey-kit"
+import { columnAsked, columnLabel, columnPlaceholder, columnUnit, readAttributes, tuckAdd, type Column, type Tuck } from "open-location-survey-kit"
 
 import type { Submission, SurveyRecord } from "open-location-survey-kit"
 
@@ -147,13 +147,17 @@ describe("parlorSchema", () => {
     expect(kind.columns.find((column) => column.key === "share")?.tucked).toBe("share")
   })
 
-  test("chooses a prize from 大, 中, 小 and 極小, shown with what a broker usually pays for each, starting at 大, and shows that sum in the empty cell without writing it in", () => {
-    const [corner, tokens, name, yen] = (parlorSchema.fields.find((field) => field.key === "prizes")?.kind as { readonly columns: readonly Column[] }).columns
-    expect(name?.kind).toEqual({ type: "choice", options: ["大", "中", "小", "極小"], shown: { 大: "大(5000)", 中: "中(1000)", 小: "小(500)", 極小: "極小(100)" } })
-    expect([corner?.key, tokens?.key]).toEqual(["corner", "tokens"])
-    expect([name?.initial, yen?.key, yen?.initial]).toEqual(["大", "yen", undefined])
-    expect(name?.fills).toBeUndefined()
-    expect(["大", "中", "小", "極小", ""].map((prize) => (yen === undefined ? undefined : columnPlaceholder(yen, { name: prize })))).toEqual(["5000", "1000", "500", "100", undefined])
+  test("chooses a prize from 大, 中, 小 and 極小, shown with what a broker usually pays for each, starting at 大, and asks for the sum only where it is another, with 2% less as the example but for 極小", () => {
+    const kind = parlorSchema.fields.find((field) => field.key === "prizes")?.kind as { readonly columns: readonly Column[]; readonly tucks: Readonly<Record<string, Tuck>> }
+    const [name, corner, tokens, yen] = kind.columns
+    const tuck = kind.tucks[yen?.tucked ?? ""]
+    expect(["大", "小", ""].map((prize) => (tuck === undefined ? undefined : tuckAdd(tuck, { name: prize })))).toEqual(["景品1枚が5000円でない場合の手入力", "景品1枚が500円でない場合の手入力", "交換所で受け取った額の手入力"])
+    expect(name?.kind).toEqual({ type: "choice", options: ["大", "中", "小", "極小"], notes: { 大: "（5000円相当）", 中: "（1000円相当）", 小: "（500円相当）", 極小: "（100円相当）" } })
+    expect([name, corner, tokens, yen].map((column) => [column?.key, column?.ownLine])).toEqual([["name", "half"], ["corner", undefined], ["tokens", undefined], ["yen", "whole"]])
+    expect([name?.initial, name?.fills, yen?.initial]).toEqual(["大", undefined, undefined])
+    expect(["大", "中", "極小", ""].map((prize) => (yen === undefined ? undefined : columnAsked(yen, { name: prize })))).toEqual(["景品1枚が5000円でない場合の手入力", "景品1枚が1000円でない場合の手入力", "景品1枚が100円でない場合の手入力", "交換所で受け取った額"])
+    expect(yen === undefined ? [] : [columnLabel(yen, { name: "大" }), ...["大", "中", "小", "極小", ""].map((prize) => columnPlaceholder(yen, { name: prize }))]).toEqual(["交換所で受け取った額", "4900", "980", "490", undefined, undefined])
+    expect(["", "4円パチンコ", "20円スロット"].map((label) => (tokens === undefined ? [] : [columnAsked(tokens, { corner: label }), columnUnit(tokens, { corner: label })]))).toEqual([["必要な数", undefined], ["必要な数", "玉"], ["必要な数", "枚"]])
     expect(reasons({ prizes: [{ name: "大景品", corner: "4円パチンコ", yen: 5000 }] }, "amend")).toEqual(["prizes:invalid-row"])
   })
 
@@ -163,7 +167,7 @@ describe("parlorSchema", () => {
     expect([shown({ corner: "4円パチンコ", yen: "5000" }), shown({ corner: "20円スロット", yen: "1000" }), shown({ corner: "6円スロット", yen: "500" }), shown({ corner: "4円パチンコ" }), shown({ yen: "5000" }), shown({ corner: "4円パチンコ", name: "大" }), shown({ corner: "4円パチンコ", name: "大", yen: "4800" })]).toEqual(["1250", "50", "83", undefined, undefined, "1250", "1200"])
   })
 
-  test("takes a parlor's special prizes a prize of a corner a row: what the parlor takes for each, and what the broker paid, always both", () => {
+  test("takes a parlor's special prizes a prize of a corner a row: what the parlor takes for each, always, and what the broker paid, the usual sum where none is typed", () => {
     const prizes = [
       { name: "大", corner: "4円パチンコ", tokens: 1400, yen: 5000 },
       { name: "小", corner: "4円パチンコ", tokens: 140, yen: 500 },
@@ -174,9 +178,10 @@ describe("parlorSchema", () => {
     expect(reasons({ prizes: [{ name: "小", corner: "20円スロット", yen: 500 }] }, "amend")).toEqual(["prizes:prize-without-count"])
     expect(reasons({ ...PARLOR, prizes: [{ name: "小", corner: "20円スロット", yen: 500 }] })).toEqual(["prizes:prize-without-count"])
     expect(parlorSchema.reasons?.["prize-without-count"]).toBeDefined()
-    expect(reasons({ prizes: [{ name: "小", corner: "4円パチンコ", tokens: 140 }] }, "amend")).toEqual(["prizes:prize-without-sum"])
-    expect(reasons({ ...PARLOR, prizes: [{ name: "小", corner: "4円パチンコ", tokens: 140 }] })).toEqual(["prizes:prize-without-sum"])
-    expect(parlorSchema.reasons?.["prize-without-sum"]).toBeDefined()
+    const unsaid = [{ name: "中", corner: "4円パチンコ", tokens: 280 }, { name: "大", corner: "4円パチンコ", tokens: 1400, yen: 4800 }]
+    const settled = [{ name: "中", corner: "4円パチンコ", tokens: 280, yen: 1000 }, { name: "大", corner: "4円パチンコ", tokens: 1400, yen: 4800 }]
+    expect(readAttributes(parlorSchema, { prizes: unsaid }, "amend")).toEqual({ ok: true, value: { prizes: settled } })
+    expect(reasons({ ...PARLOR, prizes: unsaid })).toEqual([])
     expect(reasons({ prizes: [{ name: "大", corner: "4円パチンコ", tokens: 1400.5 }] }, "amend")).toEqual(["prizes:not-whole"])
     expect(reasons({ prizes: [{ name: "大", corner: "4円パチンコ", tokens: 1400, yen: 4800 }, { name: "大", corner: "4円パチンコ", tokens: 1400, yen: 5000 }] }, "amend")).toEqual(["prizes:repeated-prize"])
   })
