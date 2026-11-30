@@ -167,6 +167,20 @@ describe("takeReport", () => {
     expect(filed).toEqual([])
   })
 
+  test("asks whether a new thing is a listed one before the challenge, files nothing until the person has said of each, and asks nothing of a page that cannot answer", async () => {
+    const filed: IssueDraft[] = []
+    const near = { id: "a", name: "梅田駅 東改札", lat: 34.70413, lon: 135.4981 }
+    const server = serverWith(filed, { schema: { ...aedSchema, alike: { withinMetres: 100 } }, list: LISTED, outbound: publishing([near, { ...near, id: "far", lat: 34.8 }]) })
+    const send = (apartFrom: readonly string[] | undefined, overrides: Partial<SurveyServer> = {}) => takeReport(post({ ...envelope(ADD), apartFrom }), { ...server, ...overrides }, NOW, RANDOM)
+    const asked = await send([], { challenge: { type: "turnstile", secret: "secret" } })
+    expect([asked.status, await asked.json()]).toEqual([409, { type: "alike", subjects: [{ id: "a", name: "梅田駅 東改札", position: { latitude: 34.70413, longitude: 135.4981 }, attributes: { name: "梅田駅 東改札" } }] }])
+    expect((await send(["far"])).status).toBe(409)
+    expect(filed.length).toBe(0)
+    expect((await send(["a"])).status).toBe(201)
+    expect((await send(undefined)).status).toBe(201)
+    expect(filed.length).toBe(2)
+  })
+
   test("takes a report when the list cannot be read", async () => {
     const filed: IssueDraft[] = []
     const away = (async () => {

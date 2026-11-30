@@ -79,6 +79,16 @@ export interface Words {
     readonly takenReports: string
     readonly takenId: string
     readonly another: string
+    /** On the way from a position just taken to the rest of what can be told of the thing. */
+    readonly tellMore: string
+    /** Over it, where the person has already typed some of the rest. */
+    readonly restUnsent: string
+    /** In the report of a position, where the person has typed more than it holds. */
+    readonly restLater: string
+    /** Over the listed things a new one may be. */
+    readonly alike: string
+    readonly alikeYes: string
+    readonly alikeNo: string
     /** On the way back to the page that sent the person, once their report is taken. */
     readonly returnToCaller: string
     readonly goneGuide: string
@@ -192,6 +202,12 @@ export const japanese: Words = {
     takenReports: "報告一覧を見る",
     takenId: "受付番号",
     another: "続けて知らせる",
+    tellMore: "ほかの内容も知らせる",
+    restUnsent: "入力した内容のうち、座標のほかはまだ送っていません。続けて送ってください。",
+    restLater: "この報告で送るのは座標です。入力したほかの内容は、このあと続けて送れます。",
+    alike: "近くに、一覧にあるものが見つかりました。これのことですか？",
+    alikeYes: "はい、これです",
+    alikeNo: "違うものです",
     returnToCaller: "もとのページに戻る",
     goneGuide: "なくなったこと（閉鎖の貼り紙、看板の撤去、別のものになっている など）を確かめたら知らせてください。",
     goneOnHint: "日がわからなければ空のままにしてください。",

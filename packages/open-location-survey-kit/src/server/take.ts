@@ -1,3 +1,4 @@
+import { alikeOf } from "../core/alike"
 import { subjectUnknown } from "../core/known"
 import { subjectsOfJsonl, type ListedSubject } from "../core/listed"
 import { nameTaken } from "../core/namesake"
@@ -60,6 +61,7 @@ export interface SurveyServer {
 /** Why a report was not taken, as the page reads it; the page's words decide how it is said. */
 export type Refusal =
   | { readonly type: "invalid"; readonly problems: readonly Problem[] }
+  | { readonly type: "alike"; readonly subjects: readonly ListedSubject[] }
   | { readonly type: "not-json" }
   | { readonly type: "too-large" }
   | { readonly type: "too-many" }
@@ -151,14 +153,16 @@ const senderOf = (request: Request): string => request.headers.get("CF-Connectin
 
 /**
  * Take a report: count it against its sender's limit, judge it whole, ask
- * that it comes from a person, hold it against the list, and file it as an
- * issue — a part of it handed elsewhere, where its survey keeps that part
+ * whether a new thing is one the list has, ask that the report comes from a
+ * person, hold it against the list, and file it as an issue — a part of it handed elsewhere, where its survey keeps that part
  * apart. Nothing is stored here; the issue, and what was handed over, are
  * the record.
  *
  * The limit is asked first, before anything is read, since what it guards is
  * the work that follows: the list read from where it is published and an
- * issue filed in public, for every report.
+ * issue filed in public, for every report. Whether a new thing is a listed
+ * one is asked before the challenge, whose token is good for one asking and
+ * is still to be spent on the report as the person's answer leaves it.
  */
 export const takeReport = async (request: Request, server: SurveyServer, now: Date, random: Uint8Array): Promise<Response> => {
   if (server.limiter !== undefined && !(await server.limiter(senderOf(request)))) return json(429, { type: "too-many" })
@@ -168,9 +172,12 @@ export const takeReport = async (request: Request, server: SurveyServer, now: Da
   const read = readEnvelope(body.value, { schema: server.schema, basemaps: server.basemaps, today })
   if (!read.ok) return json(422, { type: "invalid", problems: read.error })
   if (server.challenge === undefined) return json(503, { type: "unavailable", detail: "no-challenge" })
-  if (!(await challengePassed(server.challenge, read.value.turnstile, request, server.outbound))) return json(403, { type: "turnstile" })
   const observation = read.value.submission.observation
   const listed = await listedFor(server)
+  const apartFrom = read.value.apartFrom
+  const alike = apartFrom === undefined ? [] : alikeOf(observation, server.schema, listed).filter((subject) => !apartFrom.includes(subject.id))
+  if (alike.length > 0) return json(409, { type: "alike", subjects: alike })
+  if (!(await challengePassed(server.challenge, read.value.turnstile, request, server.outbound))) return json(403, { type: "turnstile" })
   const problems = [...subjectUnknown(observation, listed), ...nameTaken(observation, server.schema, listed), ...(server.alsoJudged?.(read.value.submission, today) ?? [])]
   if (problems.length > 0) return json(422, { type: "invalid", problems })
   const { here, there } = server.elsewhere === undefined ? { here: read.value.submission, there: undefined } : server.elsewhere.divide(read.value.submission)

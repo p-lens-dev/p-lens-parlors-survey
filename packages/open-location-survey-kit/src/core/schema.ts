@@ -158,6 +158,15 @@ export interface SurveySchema {
   /** Other fields of a listed thing that also name it, compared as its name is. */
   readonly alsoNamedBy?: readonly string[]
   /**
+   * When a new thing may be one already listed: one that stands within so
+   * many metres of it, or one that what is written of both says is in the
+   * same place. The person is then asked before the report is taken, and
+   * may say it is another. Left out, nobody is asked.
+   */
+  readonly alike?: { readonly withinMetres: number; readonly samePlace?: (added: Attributes, listed: Attributes) => boolean }
+  /** The `words` field that keeps the other names a thing goes by: a name given to what turns out to be a listed thing is kept there, and a report that follows another asks for it. */
+  readonly alsoCalledIn?: string
+  /**
    * How many days ahead of today the day a report is of may be, for a
    * survey of things made known before they hold — a price posted to
    * change next month, an opening announced. Left out, a report is of a

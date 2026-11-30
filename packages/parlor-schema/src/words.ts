@@ -5,6 +5,15 @@ export const parlorWords: Words = {
   ...japanese,
   observations: { ...japanese.observations, correct: "住所や座標の間違い報告", amend: "料金と交換率を知らせる", gone: "閉店を知らせる" },
   goneOn: "閉店日",
+  ui: {
+    ...japanese.ui,
+    tellMore: "料金や通称も知らせる",
+    restUnsent: "入力した料金や通称などは、まだ送っていません。続けて送ってください。",
+    restLater: "この報告で送るのは座標です。入力した料金や通称などは、このあと続けて送れます。",
+    alike: "近くに、一覧にある店舗があります。この店ですか？",
+    alikeYes: "はい、この店です",
+    alikeNo: "違う店です",
+  },
   sentences: { ...japanese.sentences, "goneOn:invalid": "閉店日は確認した日までの日付にしてください" },
   parts: { ...japanese.parts, goneOn: "閉店日" },
 }

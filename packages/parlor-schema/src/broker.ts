@@ -41,7 +41,7 @@ export const divideReport = (submission: Submission): { readonly there: Submissi
   const prizes = observation.attributes["prizes"]
   const paid = isRows(prizes) ? prizes.filter((row) => row["yen"] !== undefined) : []
   if (paid.length === 0 && observation.attributes["broker"] === undefined) return { there: undefined, here: submission }
-  const taken = isRows(prizes) ? prizes.filter((row) => row["tokens"] !== undefined).map(withoutYen) : []
+  const taken = isRows(prizes) ? prizes.map(withoutYen) : []
   const kept = without({ ...observation.attributes, prizes: taken }, ["broker"])
   const seen: Attributes = without({ prizes: paid, broker: observation.attributes["broker"] ?? "" }, observation.attributes["broker"] === undefined ? ["broker"] : [])
   return observation.kind === "add"

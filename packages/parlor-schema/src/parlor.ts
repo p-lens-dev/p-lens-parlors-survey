@@ -136,25 +136,27 @@ const prizeKey = (row: Row): string => `${tierKey(row)}:${String(row["name"])}`
 
 /**
  * What is wrong with a parlor's special prizes as reported, beyond each
- * cell's kind: a count that is not a whole number, a prize that says
- * neither what it takes nor what it is bought for, or one prize of one
- * corner entered twice.
+ * cell's kind: a count that is not a whole number, a prize that does not say
+ * what it takes — what a broker paid says nothing of a rate without it — or
+ * one prize of one corner entered twice.
  */
 const prizesProblem = (rows: readonly Row[]): Problem | undefined => {
   if (rows.some((row) => COUNTS.some((count) => typeof row[count] === "number" && !Number.isInteger(row[count])))) return { field: "prizes", reason: "not-whole" }
-  if (rows.some((row) => row["tokens"] === undefined && row["yen"] === undefined)) return { field: "prizes", reason: "prize-says-nothing" }
+  if (rows.some((row) => row["tokens"] === undefined)) return { field: "prizes", reason: "prize-without-count" }
   return new Set(rows.map(prizeKey)).size < rows.length ? { field: "prizes", reason: "repeated-prize" } : undefined
 }
 
 /**
  * What is wrong with a parlor's corners as reported, beyond each cell's
  * kind: a count that is not a whole number, a replay stated by one of its
- * two counts, or one corner entered twice. A corner may say as little as
- * that it is there.
+ * two counts or that deducts less than it pays out — as much is a replay
+ * with no fee, and less is never offered — or one corner entered twice. A
+ * corner may say as little as that it is there.
  */
 const tiersProblem = (rows: readonly Row[]): Problem | undefined => {
   if (rows.some((row) => COUNTS.some((count) => typeof row[count] === "number" && !Number.isInteger(row[count])))) return { field: "tiers", reason: "not-whole" }
   if (rows.some((row) => (row["replayPaidOut"] === undefined) !== (row["replayDeducted"] === undefined))) return { field: "tiers", reason: "replay-half" }
+  if (rows.some((row) => Number(row["replayDeducted"]) < Number(row["replayPaidOut"]))) return { field: "tiers", reason: "replay-gain" }
   return new Set(rows.map(tierKey)).size < rows.length ? { field: "tiers", reason: "repeated-tier" } : undefined
 }
 
@@ -211,6 +213,43 @@ const nameKey = (name: string): string =>
  * name, and this must stay the measure the app and the list's check use.
  */
 const sameParlorName = (left: string, right: string): boolean => nameKey(left) === nameKey(right)
+
+const KANJI_DIGITS = "一二三四五六七八九"
+
+/** A number under a hundred in kanji, as blocks are numbered — 二, 十, 十二, 二十一 — in digits. */
+const digitsOfKanji = (kanji: string): string => {
+  const [tens, ones] = kanji.includes("十") ? kanji.split("十") : ["", kanji]
+  const tensValue = kanji.includes("十") ? (tens === "" ? 1 : KANJI_DIGITS.indexOf(tens ?? "") + 1) : 0
+  const onesValue = ones === undefined || ones === "" ? 0 : KANJI_DIGITS.indexOf(ones) + 1
+  return String(tensValue * 10 + onesValue)
+}
+
+/**
+ * An address as it is compared: widths settled, 2丁目60番8 as 2-60-8, the
+ * 大字 and 字 some write and some leave out set aside, and nothing after the
+ * street number, where a building or a floor may follow.
+ */
+const addressKey = (address: string): string => {
+  const numbered = plainAddress(address)
+    .replace(/[一二三四五六七八九十]+(?=丁目|丁\d)/g, digitsOfKanji)
+    .replace(/(?<=\d)ー(?=\d)/g, "-")
+    .replace(/(?<=\d)\s*(?:丁目|丁|番地|番)(?:\s*の)?(?=\d)/g, "-")
+    .replace(/(?<=\d)の(?=\d)/g, "-")
+    .replace(/(?<=\d)(?:丁目|番地|番|号)/g, " ")
+    .replace(/ヶ/g, "ケ")
+    .replace(/大?字/g, "")
+  return (/^.*?\d+(?:\s*-\s*\d+)+/.exec(numbered) ?? /^.*?\d+(?=\s|$)/.exec(numbered) ?? [numbered])[0].replace(/\s/g, "")
+}
+
+/**
+ * Whether a new parlor and a listed one are at one address, however each
+ * writes it: many listed parlors have no position to be near to. Parlors
+ * may share a building, so it says no more than that they may be one.
+ */
+const sameParlorAddress = (added: Attributes, listed: Attributes): boolean => {
+  const [left, right] = [text(added, "address"), text(listed, "address")]
+  return left !== undefined && right !== undefined && added["prefecture"] === listed["prefecture"] && addressKey(left) === addressKey(right)
+}
 
 /**
  * How far ahead a report's day may be: half a year. A parlor posts a
@@ -378,6 +417,8 @@ export const parlorSchema: SurveySchema = {
   refine: refineParlor,
   sameName: sameParlorName,
   alsoNamedBy: ["officialName"],
+  alike: { withinMetres: 100, samePlace: sameParlorAddress },
+  alsoCalledIn: "keywords",
   reasons: {
     unwritable: "に使えない文字（: \" , ; や連続した空白）が入っています",
     "no-letters": "に文字が入っていません",
@@ -390,8 +431,9 @@ export const parlorSchema: SurveySchema = {
     "other-prefecture": "の都道府県が選んだものと違います",
     "not-whole": "の数は整数で入れてください",
     "replay-half": "の再プレイは、払出と減数の両方を入れてください",
+    "replay-gain": "の再プレイ減数は、再プレイ払出と同じか、それより多い数を入れてください",
     "repeated-tier": "に同じコーナーが 2 回入っています",
-    "prize-says-nothing": "は、必要な交換数か交換所で受け取った額のどちらかを入れてください",
+    "prize-without-count": "に、必要な玉数・メダル数が空いている行があります",
     "repeated-prize": "に同じコーナーの同じ景品が 2 回入っています",
     listed: "はすでに一覧にある店舗の名前です。同じ店舗なら一覧から選んで報告し、別の店舗なら支店名まで入れてください",
   },

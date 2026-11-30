@@ -1,3 +1,4 @@
+export { alikeOf } from "./core/alike"
 export { GSI_PALE, GSI_PHOTO, GSI_STANDARD, type Basemap } from "./core/basemaps"
 export { subjectsOfJsonl, type ListedSubject } from "./core/listed"
 export { subjectUnknown } from "./core/known"

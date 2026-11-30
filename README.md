@@ -22,7 +22,8 @@ takes, in the parlor list's `tiers.jsonl`; and what the prizes came to at the
 broker, and its name, which is not the parlor's, in a
 repository of its own,
 [p-lens-brokers](https://github.com/p-lens-dev/p-lens-brokers) — not as a rate,
-but as a thing a player saw happen on a day. The server divides the report in
+but as a thing a player saw happen on a day. A row of a prize is refused
+without the balls or medals it takes. The server divides the report in
 two, and no yen is filed in the parlor list's issue. What was seen at a listed
 parlor is added to p-lens-brokers' `data/observations.jsonl` as the report is
 taken, a line a row — or a line of the broker's name alone where the report
@@ -128,6 +129,23 @@ Names are compared as the app and the list's check compare them — widths,
 case, spaces and marks aside, katakana as hiragana — against a listed
 parlor's `name` and `officialName`, placed or not. A list that cannot be read
 stops no report, since a maintainer reads every one.
+
+## A new parlor that may be a listed one
+
+A report of a new parlor within 100 metres of a listed one, or at the address
+of one, with a position or without, is asked about before it is taken: is it
+this parlor? Addresses are compared with widths settled, `2丁目60番8` as
+`2-60-8`, and nothing after the street number. Parlors share buildings, so it
+is never refused: 違う店です sends it as new.
+
+はい、この店です turns it into a report on the listed parlor. One that has no
+position is given the pin, and the rest is offered to be sent next; one that
+has is told of the corners, the prizes, the broker and the search words, the
+name typed among these, and the pin is let go of. The reading and the address
+typed are let go of too, since the list has the parlor's own.
+
+A position taken leads on, for any parlor, to 料金や通称も知らせる. What it
+asks for search words with, an `amend` of `keywords`, is read by a maintainer.
 
 ## Deploying
 
@@ -259,6 +277,9 @@ Every report becomes a public issue, so the server:
 - **writes what was sent where it can only be shown.** In an issue every value
   sent is written as code: it is no mention (`@name`), no link and no HTML. A
   name with a line break or a control character is refused.
+- **asks whether a new parlor is a listed one** before the challenge, whose
+  token is good for one asking only. Whoever sends a report straight to the
+  server may leave the question out; a maintainer reads every new parlor.
 - **reads only a body sent as JSON, of 16KB at most.**
 
 The page loads nothing from anywhere but its own files, Turnstile, the map's

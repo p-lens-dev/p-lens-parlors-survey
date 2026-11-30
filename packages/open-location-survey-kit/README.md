@@ -81,6 +81,14 @@ names are one, and `alsoNamedBy` for other fields that name a listed thing.
 The server then reads the list and refuses a new thing, or a correction,
 under a name a listed thing already goes by.
 
+A survey whose new things may be listed ones gives `alike`: within how many
+metres of one, or when what is written of both says they are in one place
+(`samePlace`). The server then answers such a report with the things it may
+be, and the page asks the person, who turns the report to the listed thing or
+says it is another; nothing is refused for it. `alsoCalledIn` names the `words`
+field a thing's other names are kept in: a name typed for what turns out to be
+a listed thing goes there, and a correction that follows a position asks for it.
+
 ## Server
 
 ```ts

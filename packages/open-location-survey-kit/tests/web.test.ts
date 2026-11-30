@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test"
 import type { ListedSubject } from "../src/core/listed"
 import { readEnvelope } from "../src/core/observation"
 import { columnLabel, columnPlaceholder, type Column, type Field } from "../src/core/schema"
-import { dayAfter, draftFor, envelopeOf, listedValue, localDay, needsPosition, newRow, readingFor, readingWritten, rowAfter, rowSettled } from "../src/web/draft"
+import { dayAfter, draftFor, envelopeOf, listedValue, localDay, needsPosition, newRow, readingFor, readingWritten, restOf, rowAfter, rowSettled, saysSomething, turnedTo } from "../src/web/draft"
 import { copyrightIn, repositoryPage } from "../src/vite/credits"
 import { clampSize } from "../src/web/frame/resize"
 import { blocksOfMarkdown } from "../src/web/markdown"
@@ -241,6 +241,39 @@ describe("drafts", () => {
 
   test("the day is the device's own", () => {
     expect(localDay(new Date(2026, 9, 5, 23, 59))).toBe("2026-10-05")
+  })
+})
+
+describe("a new thing that turns out to be a listed one", () => {
+  const schema = { ...correctedSchema, alsoCalledIn: "tags", sameName: (left: string, right: string) => left.replace(/\s/g, "") === right.replace(/\s/g, "") }
+  const position = { latitude: 34.7, longitude: 135.5, method: "pin" as const, basemap: "gsi-pale" }
+  const started = draftFor(schema, "add", undefined, "2026-10-05")
+  const draft = { ...started, position, observedOn: "2026-10-03", source: { kind: "publication" as const }, cc0: true, notCopied: true, values: { ...started.values, name: "梅田", reading: "うめだ", access: "24時間", tags: "改札横" } }
+  const sent = (from: Parameters<typeof envelopeOf>[1]) => (envelopeOf(schema, from, CONTRIBUTOR, undefined) as { readonly submission: { readonly observation: unknown } }).submission.observation
+
+  test("is a correction of the rest where the list has a position: what was typed, its name among the other names, and no reading or position", () => {
+    const turned = turnedTo(schema, draft, subject("a", "梅田駅", { tags: ["うめえき"], access: "営業時間内" }, { latitude: 34.7, longitude: 135.5 }))
+    expect(turned === undefined ? undefined : sent(turned)).toEqual({ kind: "amend", subject: { id: "a", name: "梅田駅" }, attributes: { access: "24時間", tags: ["うめえき", "梅田", "改札横"] } })
+    expect([turned?.observedOn, turned?.source.kind, turned?.cc0]).toEqual(["2026-10-03", "publication", true])
+  })
+
+  test("is a report of its position where the list has none, and what else was typed is held to follow it, to be consented to anew", () => {
+    const listed = subject("a", "梅 田")
+    const turned = turnedTo(schema, draft, listed)
+    expect(turned === undefined ? undefined : sent(turned)).toEqual({ kind: "locate", subject: { id: "a", name: "梅 田" }, position })
+    const rest = restOf(schema, turned ?? draft, listed)
+    expect(sent(rest)).toEqual({ kind: "amend", subject: { id: "a", name: "梅 田" }, attributes: { access: "24時間", tags: ["改札横"] } })
+    expect([rest.cc0, rest.notCopied, saysSomething(schema, rest)]).toEqual([false, false, true])
+  })
+
+  test("a position reported with nothing else typed has nothing left unsent", () => {
+    const listed = subject("a", "梅田駅", { tags: ["うめえき"] })
+    expect(saysSomething(schema, restOf(schema, draftFor(schema, "locate", listed, "2026-10-05"), listed))).toBe(false)
+  })
+
+  test("is asked about by what it says of the person's answers, which only a new thing carries", () => {
+    expect(envelopeOf(schema, { ...draft, apartFrom: ["b"] }, CONTRIBUTOR, undefined)).toMatchObject({ apartFrom: ["b"] })
+    expect(envelopeOf(schema, draftFor(schema, "gone", subject("a", "梅田駅"), "2026-10-05"), CONTRIBUTOR, undefined)).not.toHaveProperty("apartFrom")
   })
 })
 

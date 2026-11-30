@@ -5,7 +5,7 @@ import type { Problem, SurveySchema } from "./schema"
 const textOf = (value: unknown): string | undefined => (typeof value === "string" && value.trim() !== "" ? value : undefined)
 
 /** Every name a listed thing is called by: its name, and the other fields its schema says it also goes by. */
-const namesOf = (subject: ListedSubject, schema: SurveySchema): readonly string[] => [
+export const namesOf = (subject: ListedSubject, schema: SurveySchema): readonly string[] => [
   subject.name,
   ...(schema.alsoNamedBy ?? []).flatMap((key) => {
     const name = textOf(subject.attributes[key])

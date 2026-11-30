@@ -1,3 +1,4 @@
+import type { ListedSubject } from "../core/listed"
 import { Err, Ok, type Result } from "../core/result"
 import { REPORTS_PATH } from "../core/reports-path"
 import { isJson, type Problem } from "../core/schema"
@@ -5,6 +6,7 @@ import { isJson, type Problem } from "../core/schema"
 /** Why a report was not taken, as the page tells it. */
 export type SendError =
   | { readonly type: "invalid"; readonly problems: readonly Problem[] }
+  | { readonly type: "alike"; readonly subjects: readonly ListedSubject[] }
   | { readonly type: "turnstile" }
   | { readonly type: "too-many" }
   | { readonly type: "unavailable" }
@@ -21,6 +23,7 @@ const answerOf = async (response: Response): Promise<unknown> => {
 const refusalOf = (answer: unknown): SendError => {
   if (!isJson(answer)) return { type: "unavailable" }
   if (answer["type"] === "invalid" && Array.isArray(answer["problems"])) return { type: "invalid", problems: answer["problems"] as readonly Problem[] }
+  if (answer["type"] === "alike" && Array.isArray(answer["subjects"])) return { type: "alike", subjects: answer["subjects"] as readonly ListedSubject[] }
   if (answer["type"] === "turnstile") return { type: "turnstile" }
   return answer["type"] === "too-many" ? { type: "too-many" } : { type: "unavailable" }
 }

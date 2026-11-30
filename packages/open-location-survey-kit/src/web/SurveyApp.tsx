@@ -1,5 +1,6 @@
-import { createEffect, createMemo, createResource, createSignal, Match, Show, Switch, type JSX } from "solid-js"
+import { batch, createEffect, createMemo, createResource, createSignal, Match, Show, Switch, type JSX } from "solid-js"
 
+import { metresBetween } from "../core/distance"
 import type { ListedSubject } from "../core/listed"
 import type { ObservationKind } from "../core/schema"
 import type { Words } from "../core/words"
@@ -10,7 +11,7 @@ import { ComposePanel, type Sending } from "./ComposePanel"
 import type { SurveyConfig } from "./config"
 import { BackIcon, HelpIcon, PanelIcon } from "./controls"
 import { contributorId } from "./contributor"
-import { draftFor, envelopeOf, localDay, needsPosition, type Draft } from "./draft"
+import { draftFor, envelopeOf, localDay, needsPosition, restOf, saysSomething, turnedTo, type Draft } from "./draft"
 import { readSurveyList, type ListError, type SurveyList } from "./list"
 import { readOffers, type Offers } from "./offered"
 import { MapButtons } from "./MapButtons"
@@ -32,6 +33,12 @@ interface Work {
   readonly sending: Sending
 }
 
+/** What is left to tell of a thing whose position was just taken, under the id the position was filed under. */
+interface Rest {
+  readonly ref: string
+  readonly draft: Draft
+}
+
 /** Below this width there is room for one pane at a time. */
 const NARROW_BELOW = 768
 
@@ -41,16 +48,6 @@ const AROUND_ZOOM = 15
 
 /** A GPS fix counts as where the position came from only while the map still sits on it, to within a few metres. */
 const GPS_TOLERANCE_METRES = 3
-
-const EARTH_RADIUS_METRES = 6_371_000
-
-const radians = (degrees: number): number => (degrees * Math.PI) / 180
-
-const metresBetween = (left: MapPoint, right: MapPoint): number => {
-  const x = radians(right.longitude - left.longitude) * Math.cos(radians((left.latitude + right.latitude) / 2))
-  const y = radians(right.latitude - left.latitude)
-  return Math.hypot(x, y) * EARTH_RADIUS_METRES
-}
 
 const currentPosition = (): Promise<MapPoint | undefined> =>
   new Promise((resolve) => {
@@ -68,6 +65,7 @@ const currentPosition = (): Promise<MapPoint | undefined> =>
 const sendErrorText = (error: SendError, words: Words): string => {
   switch (error.type) {
     case "invalid":
+    case "alike":
       return words.ui.checkInput
     case "turnstile":
       return words.ui.turnstileFailed
@@ -106,6 +104,8 @@ const Survey = (props: { readonly config: SurveyConfig; readonly list: SurveyLis
   const { config, navigation } = props
   const arrangement = createArrangement(NARROW_BELOW)
   const [work, setWork] = createSignal<Work | undefined>()
+  const [rest, setRest] = createSignal<Rest | undefined>()
+  const [met, setMet] = createSignal<readonly ListedSubject[]>([])
   const [focus, setFocus] = createSignal<Focus | undefined>()
   const [marked, setMarked] = createSignal<string | undefined>()
   const [side, setSide] = createSignal<"shown" | "folded">("shown")
@@ -114,7 +114,7 @@ const Survey = (props: { readonly config: SurveyConfig; readonly list: SurveyLis
   const [query, setQuery] = createSignal(props.find)
   const held: { center: MapPoint; gps: MapPoint | undefined } = { center: { latitude: config.start.latitude, longitude: config.start.longitude }, gps: undefined }
   const today = localDay(new Date())
-  const subjects = createMemo(() => new Map([...props.list.placed, ...props.list.unplaced].map((subject) => [subject.id, subject] as const)))
+  const subjects = createMemo(() => new Map([...props.list.placed, ...props.list.unplaced, ...met()].map((subject) => [subject.id, subject] as const)))
   const named = createMemo(() => showingOf(navigation.place(), subjects(), config.schema))
   const showing = (): Showing => named() ?? { type: "list" }
 
@@ -199,6 +199,10 @@ const Survey = (props: { readonly config: SurveyConfig; readonly list: SurveyLis
     }
     setWork({ draft, sending: { type: "sending" } })
     const taken = await sendReport(envelopeOf(config.schema, draft, contributorId(), turnstile()))
+    if (!taken.ok && taken.error.type === "alike") {
+      setWork({ draft, sending: { type: "asking", subjects: taken.error.subjects } })
+      return
+    }
     if (!taken.ok) {
       setWork({ draft, sending: { type: "failed", message: sendErrorText(taken.error, config.words), problems: taken.error.type === "invalid" ? taken.error.problems : [] } })
       return
@@ -206,7 +210,31 @@ const Survey = (props: { readonly config: SurveyConfig; readonly list: SurveyLis
     if (config.callers !== undefined) answerCaller(config.callers, { id: taken.value, kind: draft.kind, subject: draft.subject, values: draft.values })
     const current = showing()
     setWork(undefined)
+    setTurnstile(undefined)
+    setRest(draft.kind === "locate" && draft.subject !== undefined && config.schema.observations.includes("amend") ? { ref: taken.value, draft: restOf(config.schema, draft, draft.subject) } : undefined)
     if (current.type === "report" && current.kind === draft.kind && current.subject?.id === draft.subject?.id) navigation.replace({ type: "taken", ref: taken.value })
+  }
+
+  const same = (draft: Draft, subject: ListedSubject): void => {
+    const turned = turnedTo(config.schema, draft, subject)
+    batch(() => {
+      setMet([...met(), subject])
+      setWork(turned === undefined ? undefined : { draft: turned, sending: { type: "editing" } })
+      navigation.replace(turned === undefined ? { type: "subject", id: subject.id } : reportPlace(turned))
+    })
+  }
+
+  const moreAfter = (ref: string): { readonly unsent: boolean; readonly tell: () => void } | undefined => {
+    const left = rest()
+    if (left === undefined || left.ref !== ref) return undefined
+    return {
+      unsent: saysSomething(config.schema, left.draft),
+      tell: () =>
+        batch(() => {
+          setWork((kept) => (kept?.draft.kind === "amend" && kept.draft.subject?.id === left.draft.subject?.id ? kept : { draft: left.draft, sending: { type: "editing" } }))
+          navigation.go(reportPlace(left.draft))
+        }),
+    }
   }
 
   const wayBack = (ref: string): (() => void) | undefined => {
@@ -307,10 +335,12 @@ const Survey = (props: { readonly config: SurveyConfig; readonly list: SurveyLis
                   onPlace={() => navigation.go({ type: "placing", kind: current().draft.kind, id: current().draft.subject?.id })}
                   onTurnstile={setTurnstile}
                   onSend={() => void send(current().draft)}
+                  onSame={(subject) => same(current().draft, subject)}
+                  onApart={(subjects) => void send({ ...current().draft, apartFrom: [...current().draft.apartFrom, ...subjects.map((subject) => subject.id)] })}
                 />
               )}
             </Match>
-            <Match when={when("taken")}>{(current) => <TakenPanel words={config.words} id={current().ref} reportsUrl={config.branding.reportsUrl} onReturn={wayBack(current().ref)} onAnother={navigation.back} />}</Match>
+            <Match when={when("taken")}>{(current) => <TakenPanel words={config.words} id={current().ref} reportsUrl={config.branding.reportsUrl} more={moreAfter(current().ref)} onReturn={wayBack(current().ref)} onAnother={navigation.back} />}</Match>
           </Switch>
         </div>
       }

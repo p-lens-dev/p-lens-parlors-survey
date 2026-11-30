@@ -1,5 +1,6 @@
 import type { ListedSubject } from "../core/listed"
 import type { Position, Source } from "../core/observation"
+import { namesOf } from "../core/namesake"
 import { correctableFields, kanaOf, type AttributeValue, type Column, type Field, type ObservationKind, type Row, type SurveySchema } from "../core/schema"
 
 /** A row of a table as the form holds it: what was typed in each cell, by its column. */
@@ -21,6 +22,10 @@ export interface Draft {
   readonly goneOn: string
   readonly cc0: boolean
   readonly notCopied: boolean
+  /** Whether a correction asks for what it usually does, or also for the other names the thing goes by, as one that follows another report does. */
+  readonly reach: "usual" | "with-names"
+  /** The ids of the listed things the person has said a new one is not. */
+  readonly apartFrom: readonly string[]
 }
 
 const isRows = (value: AttributeValue): value is readonly Row[] => Array.isArray(value) && value.every((item) => typeof item === "object")
@@ -130,8 +135,9 @@ export const draftFor = (schema: SurveySchema, kind: ObservationKind, subject: L
   goneOn: "",
   cc0: false,
   notCopied: false,
+  reach: "usual",
+  apartFrom: [],
 })
-
 
 /** A form value as the field's kind sends it; blank text sends nothing. */
 const sentValue = (field: Field, value: DraftValue | undefined): unknown => {
@@ -167,13 +173,65 @@ const attributesOf = (draft: Draft, fields: readonly Field[]): Record<string, un
     }),
   )
 
+/** Whether a field keeps the other names a thing goes by, and a correction asks for it among the rest. */
+export const asksNames = (schema: SurveySchema, reach: Draft["reach"], field: Field): boolean => reach === "with-names" && field.key === schema.alsoCalledIn && field.amendable
+
+/** The fields a correction asks for: those its kind corrects, and the other names where it reaches to them. */
+export const fieldsCorrected = (schema: SurveySchema, kind: "amend" | "correct", reach: Draft["reach"]): readonly Field[] => {
+  const correctable = correctableFields(schema, kind)
+  return schema.fields.filter((field) => correctable.includes(field) || (kind === "amend" && asksNames(schema, reach, field)))
+}
+
 /** Only what a correction changes is sent: a field left as the list has it says nothing. */
 const changedFields = (schema: SurveySchema, draft: Draft, kind: "amend" | "correct"): readonly Field[] =>
-  correctableFields(schema, kind).filter((field) => JSON.stringify(asDraftValue(draft.subject?.attributes[field.key])) !== JSON.stringify(draft.values[field.key]))
+  fieldsCorrected(schema, kind, draft.reach).filter((field) => JSON.stringify(asDraftValue(draft.subject?.attributes[field.key])) !== JSON.stringify(draft.values[field.key]))
 
 /** Whether a report cannot be sent until it is placed: a report of what the list has wrong is, at first, of the position, unless it changes something else. */
 export const needsPosition = (schema: SurveySchema, draft: Draft): boolean =>
   draft.position === undefined && (draft.kind === "add" || draft.kind === "locate" || (draft.kind === "correct" && Object.keys(attributesOf(draft, changedFields(schema, draft, "correct"))).length === 0))
+
+/** The other names a listed thing would go by: those the list has, then those a draft gives it and its own name there, where the thing does not go by them already. */
+const namesWith = (schema: SurveySchema, draft: Draft, subject: ListedSubject): string | undefined => {
+  const field = schema.fields.find((candidate) => candidate.key === schema.alsoCalledIn && candidate.kind.type === "words")
+  if (field === undefined) return undefined
+  const wordsOf = (value: unknown): readonly string[] => (Array.isArray(value) ? value.filter((word): word is string => typeof word === "string") : [])
+  const same = schema.sameName ?? ((left: string, right: string) => left === right)
+  const listed = wordsOf(subject.attributes[field.key])
+  const typedName = draft.values[schema.nameField]
+  const given = [...(typeof typedName === "string" ? [typedName.trim()] : []), ...wordsOf(sentValue(field, draft.values[field.key]))].filter((word) => word !== "")
+  return given
+    .reduce<readonly string[]>((names, word) => ([...namesOf(subject, schema), ...names].some((name) => same(name, word)) ? names : [...names, word]), listed)
+    .join("、")
+}
+
+/**
+ * The correction of a listed thing that tells of it what a draft holds
+ * besides its position: what is typed in each field a correction asks for,
+ * and the name typed, as one more name the thing goes by. What else is
+ * typed to tell a new thing by — its reading, its address — the list
+ * already has of this one, and is no correction of it.
+ */
+export const restOf = (schema: SurveySchema, draft: Draft, subject: ListedSubject): Draft => {
+  const base: Draft = { ...draftFor(schema, "amend", subject, draft.observedOn), source: draft.source, reach: "with-names" }
+  const typed = correctableFields(schema, "amend").flatMap((field) => (field.key === schema.nameField || sentValue(field, draft.values[field.key]) === undefined ? [] : [[field.key, draft.values[field.key] ?? ""] as const]))
+  const names = namesWith(schema, draft, subject)
+  return { ...base, values: { ...base.values, ...Object.fromEntries(typed), ...(schema.alsoCalledIn === undefined || names === undefined ? {} : { [schema.alsoCalledIn]: names }) } }
+}
+
+/** Whether a correction says anything: something in it is not as the list has it. */
+export const saysSomething = (schema: SurveySchema, draft: Draft): boolean => Object.keys(attributesOf(draft, changedFields(schema, draft, "amend"))).length > 0
+
+/**
+ * A new thing's draft as a report on the listed thing it turns out to be:
+ * of its position, where the list has none, what else was typed held to
+ * follow it (`restOf`); otherwise of the rest. Nothing where the survey
+ * takes neither.
+ */
+export const turnedTo = (schema: SurveySchema, draft: Draft, subject: ListedSubject): Draft | undefined => {
+  const takes = (kind: ObservationKind): boolean => schema.observations.includes(kind)
+  if (subject.position === undefined && takes("locate")) return { ...draft, kind: "locate", subject }
+  return takes("amend") ? { ...restOf(schema, draft, subject), cc0: draft.cc0, notCopied: draft.notCopied } : undefined
+}
 
 const subjectRef = (draft: Draft) => ({ id: draft.subject?.id ?? "", name: draft.subject?.name ?? "" })
 
@@ -197,6 +255,7 @@ export const envelopeOf = (schema: SurveySchema, draft: Draft, contributor: stri
   submission: { observation: observationOf(schema, draft), provenance: { source: draft.source, observedOn: draft.observedOn, contributor } },
   consent: { cc0: draft.cc0, notCopied: draft.notCopied },
   turnstile,
+  ...(draft.kind === "add" ? { apartFrom: draft.apartFrom } : {}),
 })
 
 /** The day so many days after another, YYYY-MM-DD: the last day a report may be of, where its survey takes days ahead. */

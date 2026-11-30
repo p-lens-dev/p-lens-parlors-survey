@@ -62,10 +62,12 @@ export interface Submission {
   readonly provenance: Provenance
 }
 
-/** A submission with what is sent beside it and not kept: the consents and a Turnstile token. */
+/** A submission with what is sent beside it and not kept: the consents, a Turnstile token and what the person has answered. */
 export interface Envelope {
   readonly submission: Submission
   readonly turnstile: string | undefined
+  /** The ids of the listed things the person has said a new one is not; undefined from a page that cannot ask, opened before the survey did. */
+  readonly apartFrom: readonly string[] | undefined
 }
 
 /** What the server is told about the survey it judges for, beyond the schema. */
@@ -157,6 +159,8 @@ const daysAgree = (observation: Observation, observedOn: string): Result<void, P
 
 const contributorOf = (value: unknown): Result<string, Problem> => (UUID.test(textOf(value)) ? Ok(textOf(value)) : Err({ field: "contributor", reason: "invalid" }))
 
+const apartFromOf = (value: unknown): readonly string[] | undefined => (Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : undefined)
+
 const failures = (results: readonly Result<unknown, Problem>[]): readonly Problem[] => results.flatMap((result) => (result.ok ? [] : [result.error]))
 
 const kindOf = (value: unknown, schema: SurveySchema): ObservationKind | undefined =>
@@ -223,6 +227,7 @@ export const readEnvelope = (body: unknown, judging: Judging): Result<Envelope, 
     return Ok({
       submission: { observation: observation.value, provenance: { source: source.value, observedOn: observedOn.value, contributor: contributor.value } },
       turnstile: turnstile === "" ? undefined : turnstile,
+      apartFrom: apartFromOf(value["apartFrom"]),
     })
   }
   return Err([...(observation.ok ? [] : observation.error), ...failures([source, observedOn, days, contributor]), ...(consented ? [] : [{ field: "consent", reason: "required" }])])

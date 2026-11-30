@@ -1,19 +1,24 @@
 import { createEffect, createMemo, createSignal, For, Index, Match, on, Show, Switch, type JSX } from "solid-js"
 
+import type { ListedSubject } from "../core/listed"
 import type { Source } from "../core/observation"
 import { problemText } from "../core/problem-text"
-import { columnLabel, columnPlaceholder, correctableFields, type Column, type Field, type ObservationKind, type Problem } from "../core/schema"
+import { columnLabel, columnPlaceholder, type Column, type Field, type ObservationKind, type Problem } from "../core/schema"
 import type { SurveyConfig } from "./config"
 import { Button, Check, CloseButton, FieldBox, FieldGroup, inputClass, TextInput } from "./controls"
 import { OfferedInput } from "./OfferedInput"
 import type { Offers } from "./offered"
 import { createDebounced } from "./debounce"
-import { dayAfter, emptyValue, listedValue, newRow, readingFor, readingWritten, rowAfter, rowSettled, type Draft, type DraftValue, type RowDraft } from "./draft"
+import { asksNames, dayAfter, emptyValue, fieldsCorrected, listedValue, newRow, readingFor, readingWritten, restOf, rowAfter, rowSettled, saysSomething, type Draft, type DraftValue, type RowDraft } from "./draft"
 import { loadReader } from "./reading"
 import { Turnstile } from "./Turnstile"
 
-/** Where a report being written stands: being edited, on its way, or refused with what to fix. */
-export type Sending = { readonly type: "editing" } | { readonly type: "sending" } | { readonly type: "failed"; readonly message: string; readonly problems: readonly Problem[] }
+/** Where a report being written stands: being edited, on its way, held while the person says whether it is of a listed thing, or refused with what to fix. */
+export type Sending =
+  | { readonly type: "editing" }
+  | { readonly type: "sending" }
+  | { readonly type: "asking"; readonly subjects: readonly ListedSubject[] }
+  | { readonly type: "failed"; readonly message: string; readonly problems: readonly Problem[] }
 
 /** The line drawn among a choice's options: an option that cannot be chosen, since a line itself shows in no phone's picker. */
 const OPTION_BREAK = "──────"
@@ -258,13 +263,13 @@ const TableWithBeside = (props: {
 }
 
 /** Every field a kind of report may ask for. */
-const fieldsOf = (config: SurveyConfig, kind: ObservationKind): readonly Field[] => {
+const fieldsOf = (config: SurveyConfig, kind: ObservationKind, reach: Draft["reach"]): readonly Field[] => {
   switch (kind) {
     case "add":
       return config.schema.fields
     case "amend":
     case "correct":
-      return correctableFields(config.schema, kind)
+      return fieldsCorrected(config.schema, kind, reach)
     case "locate":
     case "gone":
       return []
@@ -272,15 +277,15 @@ const fieldsOf = (config: SurveyConfig, kind: ObservationKind): readonly Field[]
 }
 
 /** The fields a report asks for. Photos wait for a place to keep them. */
-const fieldsFor = (config: SurveyConfig, kind: ObservationKind): readonly Field[] => fieldsOf(config, kind).filter((field) => field.kind.type !== "photo")
+const fieldsFor = (config: SurveyConfig, kind: ObservationKind, reach: Draft["reach"]): readonly Field[] => fieldsOf(config, kind, reach).filter((field) => field.kind.type !== "photo")
 
 /** The correctable fields a correction asks for only when asked to, kept apart from the rest of its form. */
-const askedFields = (config: SurveyConfig, kind: ObservationKind): readonly Field[] =>
-  kind === "add" ? [] : fieldsFor(config, kind).filter((field) => field.askedInCorrection !== undefined)
+const askedFields = (config: SurveyConfig, kind: ObservationKind, reach: Draft["reach"]): readonly Field[] =>
+  kind === "add" ? [] : fieldsFor(config, kind, reach).filter((field) => field.askedInCorrection !== undefined && !asksNames(config.schema, reach, field))
 
 /** What tells a listed thing apart under its name, in a report that corrects it: the correctable fields asked for only when asked to, in this report or another. */
-const identifyingFields = (config: SurveyConfig, kind: ObservationKind): readonly Field[] =>
-  kind === "amend" || kind === "correct" ? config.schema.fields.filter((field) => field.amendable && field.askedInCorrection !== undefined && field.key !== config.schema.nameField) : []
+const identifyingFields = (config: SurveyConfig, kind: ObservationKind, reach: Draft["reach"]): readonly Field[] =>
+  kind === "amend" || kind === "correct" ? config.schema.fields.filter((field) => field.amendable && !asksNames(config.schema, reach, field) && field.askedInCorrection !== undefined && field.key !== config.schema.nameField) : []
 
 /** A part of the form: a field, or a group of fields a correction asks for only when asked to. */
 type FormPart = { readonly type: "field"; readonly field: Field } | { readonly type: "asked"; readonly ask: string; readonly fields: readonly Field[] }
@@ -288,12 +293,12 @@ type FormPart = { readonly type: "field"; readonly field: Field } | { readonly t
 /**
  * The form's parts in the order it shows them: the groups asked for only
  * when asked to come after the last field that is not a table. They are
- * made anew only when the kind of report changes, since a part made anew
+ * made anew only when the kind of report or its reach changes, since a part made anew
  * is drawn anew and the input being typed in would lose its focus.
  */
-const formParts = (config: SurveyConfig, kind: ObservationKind): readonly FormPart[] => {
-  const asked = askedFields(config, kind)
-  const rest = fieldsFor(config, kind).filter((field) => field.tuckedBeside === undefined && !asked.includes(field))
+const formParts = (config: SurveyConfig, kind: ObservationKind, reach: Draft["reach"]): readonly FormPart[] => {
+  const asked = askedFields(config, kind, reach)
+  const rest = fieldsFor(config, kind, reach).filter((field) => field.tuckedBeside === undefined && !asked.includes(field))
   const at = rest.findLastIndex((field) => field.kind.type !== "rows") + 1
   const groups = [...new Set(asked.map((field) => field.askedInCorrection ?? ""))].map((ask): FormPart => ({ type: "asked", ask, fields: asked.filter((field) => field.askedInCorrection === ask) }))
   const fields = (some: readonly Field[]): readonly FormPart[] => some.map((field) => ({ type: "field", field }))
@@ -445,6 +450,36 @@ const SourceFields = (props: { readonly config: SurveyConfig; readonly source: S
 }
 
 /**
+ * What is asked in place of sending a new thing that may be a listed one:
+ * each it may be, to say it is that one, and one answer that it is none.
+ */
+const AlikeAsked = (props: {
+  readonly config: SurveyConfig
+  readonly subjects: readonly ListedSubject[]
+  readonly onSame: (subject: ListedSubject) => void
+  readonly onApart: () => void
+}): JSX.Element => {
+  const words = props.config.words.ui
+  return (
+    <div class="flex flex-col gap-3 rounded-md border border-border bg-surface-2 p-3" role="alert">
+      <p class="text-sm font-semibold text-text-primary">{words.alike}</p>
+      <For each={props.subjects}>
+        {(subject) => (
+          <div class="flex flex-col gap-1.5">
+            <span class="text-sm font-semibold text-text-primary">{subject.name}</span>
+            <span class="text-xs text-text-muted">{props.config.summarize(subject)}</span>
+            <Button tone="primary" onClick={() => props.onSame(subject)}>
+              {words.alikeYes}
+            </Button>
+          </div>
+        )}
+      </For>
+      <Button onClick={() => props.onApart()}>{words.alikeNo}</Button>
+    </div>
+  )
+}
+
+/**
  * The form a report is written in, whatever it reports: the fields its kind
  * needs, a position when it places something, how it was learned, the day,
  * and the two consents.
@@ -460,29 +495,40 @@ export const ComposePanel = (props: {
   readonly onPlace: () => void
   readonly onTurnstile: (token: string | undefined) => void
   readonly onSend: () => void
+  readonly onSame: (subject: ListedSubject) => void
+  readonly onApart: (subjects: readonly ListedSubject[]) => void
 }): JSX.Element => {
   const words = props.config.words
   const set = (patch: Partial<Draft>): void => props.onChange({ ...props.draft, ...patch })
   const setValue = (key: string, value: DraftValue): void => set({ values: { ...props.draft.values, [key]: value } })
   createReadings(props.config, () => props.draft, setValue)
   const kind = createMemo(() => props.draft.kind)
-  const parts = createMemo(() => formParts(props.config, kind()))
+  const reach = createMemo(() => props.draft.reach)
+  const parts = createMemo(() => formParts(props.config, kind(), reach()))
+  const holdsRest = createMemo(() => {
+    const subject = props.draft.subject
+    return props.draft.kind === "locate" && subject !== undefined && saysSomething(props.config.schema, restOf(props.config.schema, props.draft, subject))
+  })
   return (
     <form
       class="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault()
-        props.onSend()
+        if (props.sending.type !== "asking") props.onSend()
       }}
     >
       <div>
         <h2 class="text-lg font-bold text-text-primary">{words.observations[props.draft.kind]}</h2>
         <Show when={props.draft.subject}>{(subject) => <p class="text-sm text-text-secondary">{subject().name}</p>}</Show>
-        <For each={identifyingFields(props.config, props.draft.kind)}>{(field) => <Show when={listedText(props.draft, field)}>{(text) => <p class="text-sm text-text-secondary">{text()}</p>}</Show>}</For>
+        <For each={identifyingFields(props.config, props.draft.kind, props.draft.reach)}>{(field) => <Show when={listedText(props.draft, field)}>{(text) => <p class="text-sm text-text-secondary">{text()}</p>}</Show>}</For>
       </div>
 
       <Show when={props.draft.kind === "locate" || props.draft.kind === "correct"}>
         <PositionRow config={props.config} draft={props.draft} onPlace={props.onPlace} />
+      </Show>
+
+      <Show when={holdsRest()}>
+        <p class="rounded-md bg-surface-3 px-3 py-2 text-sm text-warning">{words.ui.restLater}</p>
       </Show>
 
       <For each={parts()}>
@@ -508,7 +554,7 @@ export const ComposePanel = (props: {
                   <TableWithBeside
                     field={field()}
                     kind={kind()}
-                    beside={fieldsFor(props.config, props.draft.kind).filter((other) => other.tuckedBeside?.field === field().key)}
+                    beside={fieldsFor(props.config, props.draft.kind, props.draft.reach).filter((other) => other.tuckedBeside?.field === field().key)}
                     draft={props.draft}
                     words={words}
                     offers={props.offers}
@@ -559,9 +605,16 @@ export const ComposePanel = (props: {
         )}
       </Show>
 
-      <Button type="submit" tone="primary" disabled={props.sending.type === "sending"}>
-        {props.sending.type === "sending" ? words.ui.sending : words.ui.send}
-      </Button>
+      <Show
+        when={props.sending.type === "asking" ? props.sending : undefined}
+        fallback={
+          <Button type="submit" tone="primary" disabled={props.sending.type === "sending"}>
+            {props.sending.type === "sending" ? words.ui.sending : words.ui.send}
+          </Button>
+        }
+      >
+        {(asking) => <AlikeAsked config={props.config} subjects={asking().subjects} onSame={props.onSame} onApart={() => props.onApart(asking().subjects)} />}
+      </Show>
     </form>
   )
 }

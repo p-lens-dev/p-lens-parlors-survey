@@ -1,11 +1,12 @@
 import { describe, expect, test } from "bun:test"
 
+import { alikeOf } from "../src/core/alike"
 import { subjectUnknown } from "../src/core/known"
 import { subjectsOfJsonl, type ListedSubject } from "../src/core/listed"
 import { nameTaken } from "../src/core/namesake"
 import { readEnvelope } from "../src/core/observation"
 import { problemText } from "../src/core/problem-text"
-import { readAttributes, type Field } from "../src/core/schema"
+import { readAttributes, type Attributes, type Field, type SurveySchema } from "../src/core/schema"
 import { japanese } from "../src/core/words"
 import { ADD, aedSchema, correctedSchema, envelope, JUDGING, namedOnceSchema } from "./fixtures"
 
@@ -221,6 +222,22 @@ describe("subjectsOfJsonl", () => {
       ["b", "新大阪駅", true],
     ])
     expect(subjects[0]?.attributes).toEqual({ name: "梅田駅", access: "24時間" })
+  })
+})
+
+describe("alikeOf", () => {
+  const schema = { ...aedSchema, alike: { withinMetres: 100, samePlace: (added: Attributes, listed: Attributes) => added["floor"] !== undefined && added["floor"] === listed["floor"] } }
+  const at = (id: string, latitude: number | undefined, attributes: Attributes = {}): ListedSubject => ({ id, name: id, position: latitude === undefined ? undefined : { latitude, longitude: 135.5 }, attributes })
+  const add = { kind: "add" as const, attributes: { name: "梅田駅", floor: -1 }, position: { latitude: 34.7, longitude: 135.5, method: "gps" as const, basemap: undefined } }
+  const ids = (listed: readonly ListedSubject[], observation: Parameters<typeof alikeOf>[0] = add, judged: SurveySchema = schema) => alikeOf(observation, judged, listed).map((subject) => subject.id)
+
+  test("finds what stands within the distance, the nearest first, and what the schema says is in the same place, with a position or without", () => {
+    expect(ids([at("same place", undefined, { floor: -1 }), at("80 m", 34.70072), at("6 m", 34.70005), at("120 m", 34.70108), at("elsewhere", undefined, { floor: 2 })])).toEqual(["6 m", "80 m", "same place"])
+  })
+
+  test("finds nothing for a report of a listed thing, nor in a survey that does not say", () => {
+    expect(ids([at("a", 34.7)], { kind: "locate", subject: { id: "a", name: "a" }, position: add.position })).toEqual([])
+    expect(ids([at("a", 34.7)], add, aedSchema)).toEqual([])
   })
 })
 
