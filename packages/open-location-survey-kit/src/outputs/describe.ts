@@ -1,5 +1,5 @@
 import type { Observation, Position, Source } from "../core/observation"
-import { columnLabel, columnUnit, type Attributes, type AttributeValue, type Field, type Row, type SurveySchema } from "../core/schema"
+import { columnLabel, columnUnit, type Attributes, type AttributeValue, type Column, type Field, type Row, type SurveySchema } from "../core/schema"
 import type { Words } from "../core/words"
 import type { SurveyRecord } from "./record"
 
@@ -10,9 +10,12 @@ const isRows = (value: AttributeValue): value is readonly Row[] => Array.isArray
 
 export const valueText = (value: AttributeValue): string => (isRows(value) ? JSON.stringify(value) : Array.isArray(value) ? value.join("、") : String(value))
 
-/** A row as a person reads it: each cell it has under its column's label and with its unit, in the columns' order. */
+/** A cell as a person reads it: a number with its unit, and words, such as those for no bound, as they are. */
+const cellText = (column: Column, row: Row): string => `${String(row[column.key])}${typeof row[column.key] === "number" ? (columnUnit(column, row) ?? "") : ""}`
+
+/** A row as a person reads it: each cell it has under its column's label, in the columns' order. */
 const rowText = (row: Row, field: Field): string =>
-  (field.kind.type === "rows" ? field.kind.columns : []).flatMap((column) => (row[column.key] === undefined ? [] : [`${columnLabel(column, row)} ${String(row[column.key])}${columnUnit(column, row) ?? ""}`])).join("・")
+  (field.kind.type === "rows" ? field.kind.columns : []).flatMap((column) => (row[column.key] === undefined ? [] : [`${columnLabel(column, row)} ${cellText(column, row)}`])).join("・")
 
 /** A field's value as a person reads it; a table's rows one after another, each by its columns' labels. */
 const fieldText = (field: Field, value: AttributeValue): string => (isRows(value) ? value.map((row) => rowText(row, field)).join(" ／ ") : valueText(value))

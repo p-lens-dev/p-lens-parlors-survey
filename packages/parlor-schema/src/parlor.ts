@@ -1,6 +1,6 @@
 import { Err, isForbidden, looksLikePlaceholder, Ok, type Attributes, type AttributeValue, type Field, type Problem, type Result, type Row, type SurveySchema } from "open-location-survey-kit"
 
-import { CORNER_BREAKS, CORNERS, cornerCalled, wordsByCorner } from "./corners"
+import { CORNER_BREAKS, CORNERS, cornerCalled, wordsByCorner, type Corner } from "./corners"
 import { PREFECTURES } from "./prefectures"
 
 /** Words a parlor's name is made of that happen to hold a forbidden one: パチンコ holds what it holds. */
@@ -274,11 +274,25 @@ const MOST_YEN = 100_000
 /** The corners as a row chooses one, by what the form calls each. */
 const CORNER_OPTIONS = CORNERS.map((corner) => corner.label)
 
+/** What a count is counted in at the corner a row chose: balls or medals. */
+const TOKEN_UNITS = { column: "corner", units: wordsByCorner({ pachinko: "玉", pachislot: "枚" }) }
+
 /** What ¥1,000 usually rents at the corner a row chose, shown in its empty count. */
 const usualRental = (row: Readonly<Record<string, string>>): string | undefined => {
   const corner = cornerCalled(row["corner"])
   return corner === undefined ? undefined : String(corner.rental)
 }
+
+/** One of the two counts a replay usually has at the corner a row chose, shown in its empty cell. */
+const usualReplay =
+  (count: keyof Corner["replay"]) =>
+  (row: Readonly<Record<string, string>>): string | undefined => {
+    const corner = cornerCalled(row["corner"])
+    return corner === undefined ? undefined : String(corner.replay[count])
+  }
+
+/** What a corner that caps its replays is shown as letting a member replay in a day, by its game: an example in the empty count, never sent. */
+const REPLAY_CAPS = wordsByCorner({ pachinko: "2000", pachislot: "500" })
 
 /**
  * A parlor's corners as a report states them, a corner a row: chosen from
@@ -292,7 +306,7 @@ const usualRental = (row: Readonly<Record<string, string>>): string | undefined 
 const TIERS: Field = {
   key: "tiers",
   label: "料金",
-  hint: "分かるコーナーだけで構いません。貸し数は 1,000 円あたりの数を、店舗で確かめて入れてください。薄い数字はふつうの数の例で、入力はされていません。再プレイ上限は 1 日に再プレイできる数です。持玉共有（分割）は、連れの人と持玉を分け合えるかです。これから変わると掲示されている内容なら、下の「確認した日」に変わる日（半年先まで）を入れてください",
+  hint: "分かるコーナーだけで構いません。貸し数は 1,000 円あたりの数を、店舗で確かめて入れてください。",
   kind: {
     type: "rows",
     maxCount: CORNERS.length,
@@ -300,11 +314,11 @@ const TIERS: Field = {
     tucks: { replay: { add: "再プレイ手数料を追加", away: "再プレイ手数料をやめる" }, cap: { add: "再プレイ上限を追加", away: "再プレイ上限をやめる" }, share: { add: "持玉共有（分割）を追加", away: "持玉共有（分割）をやめる" } },
     columns: [
       { key: "corner", label: "遊技コーナー", kind: { type: "choice", options: CORNER_OPTIONS, breaks: CORNER_BREAKS }, required: true },
-      { key: "rental", label: "貸し数", kind: { type: "number", min: 1, max: MOST_TOKENS }, required: false, labelBy: { column: "corner", labels: wordsByCorner({ pachinko: "貸玉数", pachislot: "貸メダル数" }) }, placeholderBy: usualRental },
-      { key: "replayPaidOut", label: "再プレイ払出", kind: { type: "number", min: 1, max: MOST_TOKENS }, required: false, tucked: "replay" },
-      { key: "replayDeducted", label: "再プレイ減数", kind: { type: "number", min: 1, max: MOST_TOKENS }, required: false, tucked: "replay" },
-      { key: "replayCap", label: "再プレイ上限", kind: { type: "number", min: 1, max: MOST_TOKENS, unbounded: NO_REPLAY_CAP }, required: false, tucked: "cap", labelBy: { column: "corner", labels: wordsByCorner({ pachinko: "再プレイ上限玉数", pachislot: "再プレイ上限メダル数" }) } },
-      { key: "share", label: "持玉共有（分割）", kind: { type: "choice", options: SHARE_OPTIONS }, required: false, tucked: "share" },
+      { key: "rental", label: "貸し数", labelNote: "(千円あたり)", kind: { type: "number", min: 1, max: MOST_TOKENS }, required: false, labelBy: { column: "corner", labels: wordsByCorner({ pachinko: "貸玉数", pachislot: "貸メダル数" }) }, unitBy: TOKEN_UNITS, placeholderBy: usualRental },
+      { key: "replayPaidOut", label: "再プレイ払出", kind: { type: "number", min: 1, max: MOST_TOKENS }, required: false, tucked: "replay", unitBy: TOKEN_UNITS, placeholderBy: usualReplay("paidOut") },
+      { key: "replayDeducted", label: "再プレイ減数", kind: { type: "number", min: 1, max: MOST_TOKENS }, required: false, tucked: "replay", unitBy: TOKEN_UNITS, placeholderBy: usualReplay("deducted") },
+      { key: "replayCap", label: "再プレイ上限", kind: { type: "number", min: 1, max: MOST_TOKENS, unbounded: NO_REPLAY_CAP }, required: false, tucked: "cap", unitBy: TOKEN_UNITS, placeholderBy: (row) => REPLAY_CAPS[row["corner"] ?? ""], labelBy: { column: "corner", labels: wordsByCorner({ pachinko: "再プレイ上限玉数", pachislot: "再プレイ上限メダル数" }) } },
+      { key: "share", label: "持玉共有（分割）", kind: { type: "choice", options: SHARE_OPTIONS }, required: false, initial: "できない", tucked: "share" },
     ],
   },
   required: false,
@@ -362,7 +376,7 @@ const SUM_ASKED = Object.fromEntries(PRIZE_NAMES.map((name) => [name, `景品1�
 export const PRIZES: Field = {
   key: "prizes",
   label: "交換率",
-  hint: "景品と必要な数を、景品ごとに 1 行で入れてください。交換所で受け取った額が景品の種類の（ ）内の額と違うときだけ、その額を手入力してください。空欄なら（ ）内の額として記録します。交換率は運営が計算します。薄い数字は例で、入力はされていません。必要な数は、確かめて入れてください。入力した内容は、確かめずにそのまま公開の記録に載ります",
+  hint: "景品と必要な数を、景品ごとに 1 行で入れてください。交換所で受け取った額が景品の種類の（ ）内の額と違うときだけ、その額を手入力してください。手入力を開かなければ（ ）内の額として記録します。交換率は運営が計算します。薄い数字は例で、入力はされていません。必要な数は、確かめて入れてください。入力した内容は、確かめずにそのまま公開の記録に載ります",
   kind: {
     type: "rows",
     maxCount: 24,
@@ -371,7 +385,7 @@ export const PRIZES: Field = {
     columns: [
       { key: "name", label: "景品の種類", kind: { type: "choice", options: PRIZE_NAMES, notes: PRIZE_NOTES }, required: true, initial: "大", ownLine: "half" },
       { key: "corner", label: "遊技コーナー", kind: { type: "choice", options: CORNER_OPTIONS, breaks: CORNER_BREAKS }, required: true },
-      { key: "tokens", label: "必要な数", kind: { type: "number", min: 1, max: MOST_TOKENS }, required: false, unitBy: { column: "corner", units: wordsByCorner({ pachinko: "玉", pachislot: "枚" }) }, placeholderBy: tokensAtPar },
+      { key: "tokens", label: "必要な数", kind: { type: "number", min: 1, max: MOST_TOKENS }, required: false, unitBy: TOKEN_UNITS, placeholderBy: tokensAtPar },
       { key: "yen", label: "交換所で受け取った額", kind: { type: "number", min: 1, max: MOST_YEN, unit: "円" }, required: false, askedBy: { column: "name", labels: SUM_ASKED }, placeholderBy: sumShortOfUsual, ownLine: "whole", tucked: "sum" },
     ],
   },

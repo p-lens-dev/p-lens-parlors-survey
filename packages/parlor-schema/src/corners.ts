@@ -14,6 +14,8 @@ export interface Corner {
   readonly rate: number
   /** What ¥1,000 usually rents there, in balls or medals (`RENTED_FOR`): an example to a reporter, never sent for them. */
   readonly rental: number
+  /** What a replay that takes a fee usually pays out there, and what it deducts, in balls or medals (`REPLAYED`): an example, never sent. */
+  readonly replay: { readonly paidOut: number; readonly deducted: number }
 }
 
 /**
@@ -24,12 +26,30 @@ export interface Corner {
  */
 const RENTED_FOR: Readonly<Record<Corner["game"], number>> = { pachinko: 1000, pachislot: 920 }
 
+/**
+ * What a replay that takes a fee usually pays out and deducts where ¥1,000
+ * rents so many: what app.p-lens.jp begins a replay's fee from, at 4円
+ * pachinko and at 20円 pachislot, half of what ¥1,000 rents paid out. The
+ * other corners' are in proportion to what they rent.
+ */
+const REPLAYED: Readonly<Record<Corner["game"], { readonly rental: number; readonly paidOut: number; readonly deducted: number }>> = {
+  pachinko: { rental: 250, paidOut: 125, deducted: 133 },
+  pachislot: { rental: 46, paidOut: 23, deducted: 25 },
+}
+
+/** What a replay usually pays out and deducts at a corner that rents so many for ¥1,000. */
+const replayOf = (game: Corner["game"], rental: number): Corner["replay"] => {
+  const usual = REPLAYED[game]
+  return { paidOut: Math.round((rental * usual.paidOut) / usual.rental), deducted: Math.round((rental * usual.deducted) / usual.rental) }
+}
+
 const cornerOf = (game: Corner["game"], rate: number, rental = RENTED_FOR[game] / rate): Corner => ({
   label: `${String(rate)}円${game === "pachinko" ? "パチンコ" : "スロット"}`,
   game,
   tier: `${String(rate)}円`,
   rate,
   rental,
+  replay: replayOf(game, rental),
 })
 
 /** The corners a report may choose, by how many parlors have them: the four most have, those some have, and those few have. */

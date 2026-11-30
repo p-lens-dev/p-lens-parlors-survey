@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test"
 import type { ListedSubject } from "../src/core/listed"
 import { readEnvelope } from "../src/core/observation"
 import { columnAsked, columnLabel, columnPlaceholder, columnUnit, tuckAdd, type Column, type Field } from "../src/core/schema"
-import { dayAfter, draftFor, envelopeOf, listedValue, localDay, needsPosition, newRow, readingFor, readingWritten, restOf, rowAfter, rowSettled, saysSomething, turnedTo } from "../src/web/draft"
+import { dayAfter, draftFor, envelopeOf, listedValue, localDay, needsPosition, newRow, readingFor, readingWritten, restOf, rowAfter, rowSettled, saysSomething, tuckOut, turnedTo, withoutTuck, withTuck, type Draft } from "../src/web/draft"
 import { copyrightIn, repositoryPage } from "../src/vite/credits"
 import { clampSize } from "../src/web/frame/resize"
 import { blocksOfMarkdown } from "../src/web/markdown"
@@ -239,6 +239,48 @@ describe("drafts", () => {
     expect([columnAsked(price, { of: "本" }), columnLabel(price, { of: "本" }), columnAsked(price, {})]).toEqual(["100円でない場合", "値段", "値段"])
     expect([columnUnit(price, { of: "枚" }), columnUnit(price, { of: "本" })]).toEqual(["枚", undefined])
     expect(columnUnit({ ...price, kind: { type: "number", unit: "円" } }, { of: "本" })).toBe("円")
+  })
+
+  test("a group asked for is sent blank until filled in, and refused; put away, it says nothing", () => {
+    const sizes: Field = {
+      key: "sizes",
+      label: "大きさ",
+      kind: {
+        type: "rows",
+        maxCount: 3,
+        tucks: { fee: { add: "手数料を追加", away: "手数料をやめる" } },
+        columns: [
+          { key: "size", label: "大きさ", kind: { type: "choice", options: ["大", "小"] }, required: true, initial: "大" },
+          { key: "paid", label: "払", kind: { type: "number" }, required: false, tucked: "fee" },
+          { key: "taken", label: "引", kind: { type: "number" }, required: false, tucked: "fee" },
+        ],
+      },
+      required: false,
+      amendable: true,
+    }
+    const keeper: Field = { key: "keeper", label: "管理者", kind: { type: "text", maxLength: 10 }, required: false, amendable: true, tuckedBeside: { field: "sizes", add: "管理者も追加", away: "やめる" } }
+    const schema = { ...aedSchema, fields: [...aedSchema.fields, sizes, keeper] }
+    const columns = sizes.kind.type === "rows" ? sizes.kind.columns : []
+    const draft = { ...draftFor(schema, "amend", subject("node/1", "梅田駅", { access: "24時間" }), "2026-10-04"), cc0: true, notCopied: true }
+    const read = (values: Draft["values"]) => {
+      const judged = readEnvelope(envelopeOf(schema, { ...draft, values: { ...draft.values, ...values } }, CONTRIBUTOR, undefined), { ...JUDGING, schema })
+      return judged.ok ? (judged.value.submission.observation as { readonly attributes?: unknown }).attributes : judged.error.map((problem) => `${problem.field}:${problem.reason}`)
+    }
+    const closed = newRow(columns)
+    const opened = withTuck(columns, closed, "fee")
+    expect([tuckOut(columns, closed, "fee"), tuckOut(columns, opened, "fee"), opened]).toEqual([false, true, { size: "大", paid: "", taken: "" }])
+    const usual = columns.map((column) => (column.key === "taken" ? { ...column, initial: "6" } : column))
+    expect([newRow(usual), withTuck(usual, newRow(usual), "fee")]).toEqual([{ size: "大" }, { size: "大", paid: "", taken: "6" }])
+    expect(withoutTuck(columns, { ...opened, paid: "5" }, "fee")).toEqual(closed)
+    expect(read({ sizes: [opened] })).toEqual(["sizes:unanswered"])
+    expect(read({ sizes: [{ ...opened, paid: "5" }] })).toEqual(["sizes:unanswered"])
+    expect(read({ sizes: [{ ...opened, paid: "5", taken: "6" }] })).toEqual({ sizes: [{ size: "大", paid: 5, taken: 6 }] })
+    expect(read({ sizes: [{ size: "小" }] })).toEqual({ sizes: [{ size: "小" }] })
+    expect(read({ sizes: [{ size: "小" }], keeper: "" })).toEqual(["keeper:unanswered"])
+    expect(read({ keeper: "" })).toEqual(["keeper:unanswered"])
+    expect(read({ keeper: "駅" })).toEqual({ keeper: "駅" })
+    expect(read({ sizes: [{ size: "小" }], keeper: undefined })).toEqual({ sizes: [{ size: "小" }] })
+    expect(draft.values["keeper"]).toBeUndefined()
   })
 
   test("a group put away is brought out by other words where the row's other column calls for them", () => {

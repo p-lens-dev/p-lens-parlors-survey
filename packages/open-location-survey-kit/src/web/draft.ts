@@ -3,7 +3,7 @@ import type { Position, Source } from "../core/observation"
 import { namesOf } from "../core/namesake"
 import { correctableFields, kanaOf, type AttributeValue, type Column, type Field, type ObservationKind, type Row, type SurveySchema } from "../core/schema"
 
-/** A row of a table as the form holds it: what was typed in each cell, by its column. */
+/** A row of a table as the form holds it: what was typed in each cell, by its column. A cell put away is not in it; one asked for is, blank until it is typed in. */
 export type RowDraft = Readonly<Record<string, string>>
 
 /** A field's value as the form holds it: what was typed, a box ticked, or a table's rows. */
@@ -14,7 +14,7 @@ export interface Draft {
   readonly kind: ObservationKind
   /** The listed thing it concerns; none for a new one. */
   readonly subject: ListedSubject | undefined
-  readonly values: Readonly<Record<string, DraftValue>>
+  readonly values: Readonly<Record<string, DraftValue | undefined>>
   readonly position: Position | undefined
   readonly source: Source
   readonly observedOn: string
@@ -52,8 +52,29 @@ export const readingWritten = (read: string, current: string, writtenBefore: str
 export const readingFor = (text: string, listed: { readonly text: string; readonly reading: string }, read: (text: string) => string): string =>
   text === listed.text && listed.reading !== "" ? listed.reading : read(text)
 
-/** A field's value as the form holds it before anything is typed: a table opens with one row added, for the first to be typed straight in. */
-export const emptyValue = (field: Field): DraftValue => (field.kind.type === "flag" ? false : field.kind.type === "rows" ? [newRow(field.kind.columns)] : "")
+/** A field's value as the form holds it before anything is typed: a table opens with one row added, for the first to be typed straight in, and a field put away has none until it is asked for. */
+export const emptyValue = (field: Field): DraftValue | undefined => {
+  if (field.tuckedBeside !== undefined) return undefined
+  return field.kind.type === "rows" ? [newRow(field.kind.columns)] : blankValue(field)
+}
+
+/** A field's value as the form holds it when it is asked for and nothing is typed in it. */
+export const blankValue = (field: Field): DraftValue => (field.kind.type === "flag" ? false : field.kind.type === "rows" ? [] : "")
+
+/** The keys of the columns put away as one group. */
+const keysOf = (columns: readonly Column[], group: string): readonly string[] => columns.filter((column) => column.tucked === group).map((column) => column.key)
+
+/** Whether a row's group is asked for: it holds one of the group's cells. */
+export const tuckOut = (columns: readonly Column[], row: RowDraft, group: string): boolean => keysOf(columns, group).some((key) => row[key] !== undefined)
+
+/** A row with a group asked for, each of its cells the row does not hold holding its column's initial value, or blank. */
+export const withTuck = (columns: readonly Column[], row: RowDraft, group: string): RowDraft => ({
+  ...Object.fromEntries(columns.filter((column) => column.tucked === group).map((column) => [column.key, column.initial ?? ""] as const)),
+  ...row,
+})
+
+/** A row with a group put away, and what was typed in it gone. */
+export const withoutTuck = (columns: readonly Column[], row: RowDraft, group: string): RowDraft => Object.fromEntries(Object.entries(row).filter(([key]) => !keysOf(columns, group).includes(key)))
 
 /**
  * A row after one of its cells was changed. A choice that fills other
@@ -88,36 +109,38 @@ export const rowSettled = (columns: readonly Column[], row: RowDraft, key: strin
 }
 
 /**
- * A row as it is added to a table: each cell that has one holding its
- * column's initial value, and each cell an initial value fills holding
+ * A row as it is added to a table: each cell that has one, and is not put
+ * away, holding its column's initial value, and each cell an initial value fills holding
  * what that value writes there.
  */
 export const newRow = (columns: readonly Column[]): RowDraft => {
-  const initial = Object.fromEntries(columns.flatMap((column) => (column.initial === undefined ? [] : [[column.key, column.initial] as const])))
-  const written = columns.flatMap((column) => Object.entries(column.initial === undefined ? {} : (column.fills?.[column.initial] ?? {})))
+  const there = columns.filter((column) => column.tucked === undefined)
+  const initial = Object.fromEntries(there.flatMap((column) => (column.initial === undefined ? [] : [[column.key, column.initial] as const])))
+  const written = there.flatMap((column) => Object.entries(column.initial === undefined ? {} : (column.fills?.[column.initial] ?? {})))
   return { ...Object.fromEntries(written), ...initial }
 }
 
-/** Whether a row holds no more than it was added with: nothing typed, or only what it starts with. */
+/** Whether a row holds no more than it was added with: nothing typed or asked for, or only what it starts with. */
 const untouched = (columns: readonly Column[], row: RowDraft): boolean => {
   const added = newRow(columns)
-  return columns.every((column) => (row[column.key] ?? "").trim() === (added[column.key] ?? ""))
+  return columns.every((column) => (row[column.key] ?? "").trim() === (added[column.key] ?? "") && (column.tucked === undefined || (row[column.key] === undefined) === (added[column.key] === undefined)))
 }
 
 /** What was typed for a number as it is sent: a number, or the words of its ticked box for a thing with no bound. */
 const sentNumber = (kind: Extract<Field["kind"], { readonly type: "number" }>, text: string): number | string => (text === kind.unbounded ? text : Number(text))
 
-/** A row of the form as it is sent: each cell by its column's kind, an empty cell saying nothing. */
+/** A row of the form as it is sent: each cell by its column's kind, an empty cell saying nothing but in a group asked for, where it is sent blank for the server to refuse. */
 const sentRow = (columns: readonly Column[], row: RowDraft): Readonly<Record<string, unknown>> =>
   Object.fromEntries(
     columns.flatMap((column) => {
       const text = (row[column.key] ?? "").trim()
+      if (text === "" && column.tucked !== undefined && tuckOut(columns, row, column.tucked)) return [[column.key, ""] as const]
       return text === "" ? [] : [[column.key, column.kind.type === "number" ? sentNumber(column.kind, text) : text] as const]
     }),
   )
 
 /** A field's value as the list has it on the thing a report concerns, as the form holds it. */
-export const listedValue = (draft: Draft, field: Field): DraftValue => asDraftValue(draft.subject?.attributes[field.key]) ?? emptyValue(field)
+export const listedValue = (draft: Draft, field: Field): DraftValue | undefined => asDraftValue(draft.subject?.attributes[field.key]) ?? emptyValue(field)
 
 /** Whether a report begins from what the list says, to be changed. */
 const startsFromList = (kind: ObservationKind): boolean => kind === "amend" || kind === "correct"
@@ -139,7 +162,7 @@ export const draftFor = (schema: SurveySchema, kind: ObservationKind, subject: L
   apartFrom: [],
 })
 
-/** A form value as the field's kind sends it; blank text sends nothing. */
+/** A form value as the field's kind sends it; blank text sends nothing, but in a field put away that was asked for, where it is sent for the server to refuse. */
 const sentValue = (field: Field, value: DraftValue | undefined): unknown => {
   if (value === undefined) return undefined
   if (typeof value === "boolean") return value
@@ -149,7 +172,7 @@ const sentValue = (field: Field, value: DraftValue | undefined): unknown => {
     return rows.length === 0 ? undefined : rows
   }
   const text = value.trim()
-  if (text === "") return undefined
+  if (text === "") return field.tuckedBeside === undefined ? undefined : ""
   switch (field.kind.type) {
     case "words":
       return text.split(/[,、]/).map((word) => word.trim()).filter((word) => word !== "")

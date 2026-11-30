@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test"
 
 import { japanese } from "../src/core/words"
+import type { Field } from "../src/core/schema"
+import { attributeLines } from "../src/outputs/describe"
 import { featureOf } from "../src/outputs/geojson"
 import { issueOf } from "../src/outputs/issue"
 import { osmNoteOf } from "../src/outputs/osm-note"
@@ -21,6 +23,28 @@ const gone: SurveyRecord = recordOf("0192f0a0-0000-7000-8000-000000000002", "aed
 
 const corrected = (position: Extract<SurveyRecord["observation"], { readonly kind: "correct" }>["position"]): SurveyRecord =>
   recordOf("0192f0a0-0000-7000-8000-000000000005", "aed", "2026-10-05T09:00:00.000Z", { observation: { kind: "correct", subject: { id: "node/1", name: "梅田駅" }, position, attributes: { name: "大阪梅田駅" } }, provenance })
+
+describe("a table's rows as a person reads them", () => {
+  test("give a number its unit, by its kind or its row, and words for no bound none", () => {
+    const stock: Field = {
+      key: "stock",
+      label: "在庫",
+      kind: {
+        type: "rows",
+        maxCount: 3,
+        columns: [
+          { key: "of", label: "品", kind: { type: "choice", options: ["電池", "紙"] }, required: true },
+          { key: "count", label: "数", kind: { type: "number", unbounded: "上限なし" }, required: false, unitBy: { column: "of", units: { 電池: "本", 紙: "枚" } } },
+          { key: "price", label: "値段", kind: { type: "number", unit: "円" }, required: false },
+        ],
+      },
+      required: false,
+      amendable: true,
+    }
+    const rows = [{ of: "電池", count: 2, price: 300 }, { of: "紙", count: "上限なし" }]
+    expect(attributeLines({ stock: rows }, { ...aedSchema, fields: [stock] })).toEqual([["在庫", "品 電池・数 2本・値段 300円 ／ 品 紙・数 上限なし"]])
+  })
+})
 
 describe("a report that the list has a thing wrong", () => {
   test("is filed under a label of its own, with what it says and the map where it places the thing", () => {

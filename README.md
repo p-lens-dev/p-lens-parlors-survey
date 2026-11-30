@@ -14,8 +14,8 @@ balls or medals with a companion — and its special prizes, each kind with the 
 parlor takes for it and what the broker (特殊景品交換所, the booth that buys
 special prizes) paid the reporter for it — chosen with
 the usual 100 for 極小, 500 for 小, 1000 for 中 and 5000 for 大 in sight, the sum
-typed only where it was another, and recorded as the usual one where left
-empty — and the broker's name where it has
+typed only where it was another, and recorded as the usual one where none
+is typed — and the broker's name where it has
 one, with a prize or without. No report is refused for how it was known or for
 its day: what is set down says both, with the moment it was taken, for
 whoever reads it to choose what to trust. It is one report, published apart: the corners, and what each prize

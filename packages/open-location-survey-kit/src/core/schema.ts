@@ -23,7 +23,7 @@ export interface Column {
   readonly placeholder?: string
   /** What its empty cell shows in one row, by what the row's other cells hold: a placeholder worked out from them. A row it has nothing for shows `placeholder`. */
   readonly placeholderBy?: (row: Readonly<Record<string, string>>) => string | undefined
-  /** What its cell holds in a row just added: what most rows hold, there to be typed over. A row holding nothing but these is not sent. */
+  /** What its cell holds in a row just added, or, where it is put away, once it is asked for: what most rows hold, there to be typed over. A row holding nothing but these is not sent. */
   readonly initial?: string
   /**
    * Other words for its label, by what another column of the row holds: a
@@ -31,6 +31,8 @@ export interface Column {
    * that. A row whose other column holds none of them keeps `label`.
    */
   readonly labelBy?: { readonly column: string; readonly labels: Readonly<Record<string, string>> }
+  /** What the form shows after its label, thinner and fainter: what a count is for so much of. A record leaves it out. */
+  readonly labelNote?: string
   /**
    * What the form asks for it as, by what another column of the row holds,
    * where a question says more than its label: a price asked for only where
@@ -51,7 +53,7 @@ export interface Column {
    * writes, and a text it has nothing for writes nothing.
    */
   readonly fills?: Readonly<Record<string, Readonly<Record<string, string>>>>
-  /** The group it is put away with: columns few rows need, out of sight in the form until asked for. A key of the field's `tucks`. */
+  /** The group it is put away with: columns few rows need, out of sight in the form until asked for, and each to be filled in once asked for. A key of the field's `tucks`. */
   readonly tucked?: string
 }
 
@@ -136,7 +138,8 @@ export interface Field {
   readonly amendable: boolean
   /**
    * The table it is put away beside, few reports needing it: out of sight in
-   * the form until the button facing that table's own is pressed, and shown
+   * the form until the button facing that table's own is pressed, then to be
+   * filled in, and shown
    * under the table, with what the button says and what the one that puts
    * it away again is called.
    */
@@ -228,14 +231,19 @@ const lengthProblem = (key: string, text: string, minLength: number | undefined,
   return minLength !== undefined && lengthOf(text) < minLength ? { field: key, reason: "too-short" } : undefined
 }
 
+/** Whether something put away was asked for and left blank: a blank text is sent of it only then, and nothing is while it is put away. */
+const isUnanswered = (sent: unknown): boolean => typeof sent === "string" && sent.trim() === ""
+
 /**
  * One row as sent, read column by column, or why the row is not one: a
- * required cell left empty, or a cell that is not of its column's kind. The
+ * required cell left empty, a cell put away that was asked for and left
+ * blank, or a cell that is not of its column's kind. The
  * problem is the field's, since a form shows it under the table. A row with
  * every cell empty is no row, and is dropped before this.
  */
 const rowOf = (field: Field, columns: readonly Column[], sent: Readonly<Record<string, unknown>>): Result<Row, Problem> => {
   if (columns.some((column) => column.required && isEmpty(sent[column.key]))) return Err({ field: field.key, reason: "incomplete-row" })
+  if (columns.some((column) => column.tucked !== undefined && isUnanswered(sent[column.key]))) return Err({ field: field.key, reason: "unanswered" })
   const cells = columns.filter((column) => !isEmpty(sent[column.key])).map((column) => ({ column, value: valueOf({ ...column, amendable: false }, sent[column.key]) }))
   return cells.every(({ value }) => value.ok && (typeof value.value === "string" || typeof value.value === "number"))
     ? Ok(Object.fromEntries(cells.flatMap(({ column, value }) => (value.ok && (typeof value.value === "string" || typeof value.value === "number") ? [[column.key, value.value] as const] : []))))
@@ -275,7 +283,7 @@ const valueOf = (field: Field, sent: unknown): Result<AttributeValue, Problem> =
     case "flag":
       return typeof sent === "boolean" ? Ok(sent) : Err({ field: key, reason: "invalid" })
     case "rows": {
-      const given = (Array.isArray(sent) ? sent : []).filter(isJson).filter((row) => kind.columns.some((column) => !isEmpty(row[column.key])))
+      const given = (Array.isArray(sent) ? sent : []).filter(isJson).filter((row) => kind.columns.some((column) => !isEmpty(row[column.key]) || (column.tucked !== undefined && isUnanswered(row[column.key]))))
       if (given.length > kind.maxCount) return Err({ field: key, reason: "too-many" })
       const rows = given.map((row) => rowOf(field, kind.columns, row))
       const refused = rows.find((row) => !row.ok)
@@ -318,9 +326,10 @@ export const readAttributes = (schema: SurveySchema, sent: unknown, kind: "add" 
   const read = fieldsRead(schema, kind).map((field) => ({ field, sent: given[field.key] }))
   const missing: readonly Problem[] = kind === "add" ? read.filter(({ field, sent }) => field.required && isEmpty(sent)).map(({ field }) => ({ field: field.key, reason: "required" })) : []
   const present = read.filter(({ sent }) => !isEmpty(sent))
-  if (kind !== "add" && present.length === 0) return Err([{ field: "attributes", reason: "required" }])
+  const unanswered: readonly Problem[] = read.filter(({ field, sent }) => field.tuckedBeside !== undefined && isUnanswered(sent)).map(({ field }) => ({ field: field.key, reason: "unanswered" }))
+  if (kind !== "add" && present.length === 0 && unanswered.length === 0) return Err([{ field: "attributes", reason: "required" }])
   const values = present.map(({ field, sent }) => ({ field, value: valueOf(field, sent) }))
-  const problems = [...missing, ...values.flatMap(({ value }) => (value.ok ? [] : [value.error]))]
+  const problems = [...missing, ...unanswered, ...values.flatMap(({ value }) => (value.ok ? [] : [value.error]))]
   if (problems.length > 0) return Err(problems)
   const attributes: Attributes = Object.fromEntries(values.flatMap(({ field, value }) => (value.ok && !isEmpty(value.value) ? [[field.key, value.value] as const] : [])))
   if (kind !== "add" && Object.keys(attributes).length === 0) return Err([{ field: "attributes", reason: "required" }])

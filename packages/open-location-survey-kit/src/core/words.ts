@@ -98,6 +98,7 @@ export interface Words {
     readonly noPositionYet: string
     readonly optional: string
     readonly addRow: string
+    readonly removeRow: string
   }
 }
 
@@ -124,6 +125,7 @@ export const japanese: Words = {
     "too-short": "が短すぎます",
     "too-many": "が多すぎます",
     "incomplete-row": "に、必要な項目が空いている行があります",
+    unanswered: "の開いた欄が空いています。入力するか、✕ で閉じてください",
     "invalid-row": "に、正しくない値の入った行があります",
     "not-kana": "はひらがなで入力してください",
     "not-a-choice": "を選び直してください",
@@ -215,5 +217,6 @@ export const japanese: Words = {
     noPositionYet: "まだ地図上の座標がわかっていません。",
     optional: "（任意）",
     addRow: "行を追加",
+    removeRow: "この行を削除",
   },
 }

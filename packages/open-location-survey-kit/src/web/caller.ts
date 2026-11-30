@@ -8,7 +8,7 @@ export interface TakenReport {
   readonly kind: ObservationKind
   /** The listed thing it concerns; none for a new one. */
   readonly subject: ListedSubject | undefined
-  readonly values: Readonly<Record<string, DraftValue>>
+  readonly values: Readonly<Record<string, DraftValue | undefined>>
 }
 
 /**

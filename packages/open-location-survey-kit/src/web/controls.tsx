@@ -83,34 +83,49 @@ export const PlusIcon = (props: { readonly class?: string }): JSX.Element => (
   </svg>
 )
 
-/** A ✕ in the corner of what it puts away; a small one beside a field's label. */
-export const CloseButton = (props: { readonly label: string; readonly size?: "regular" | "small"; readonly onClick: () => void }): JSX.Element => (
+/** How large a ✕ is, and its sign: the tiny one is pressed a little outside itself too, being smaller than a finger. */
+const CLOSE_SIZES = {
+  regular: { button: "size-8", sign: "size-5" },
+  small: { button: "size-5", sign: "size-3.5" },
+  tiny: { button: "relative size-4 before:absolute before:-inset-1.5", sign: "size-3" },
+} as const
+
+/** A ✕ in the corner of what it puts away; a small one beside a field's label, a tiny one in the corner of a row's card. */
+export const CloseButton = (props: { readonly label: string; readonly size?: keyof typeof CLOSE_SIZES; readonly onClick: () => void }): JSX.Element => (
   <button
     type="button"
-    class={`inline-flex ${props.size === "small" ? "size-5" : "size-8"} shrink-0 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-3 hover:text-text-primary`}
+    class={`inline-flex ${CLOSE_SIZES[props.size ?? "regular"].button} shrink-0 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-3 hover:text-text-primary`}
     aria-label={props.label}
     title={props.label}
     onClick={() => props.onClick()}
   >
-    <svg class={props.size === "small" ? "size-3.5" : "size-5"} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <svg class={CLOSE_SIZES[props.size ?? "regular"].sign} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M18 6 6 18" />
       <path d="m6 6 12 12" />
     </svg>
   </button>
 )
 
-export const FieldBox = (props: { readonly label: string; readonly hint?: string | undefined; readonly children: JSX.Element }): JSX.Element => (
+/** A label, and its note, where it has one, thinner and fainter after it. */
+const LabelText = (props: { readonly label: string; readonly note: string | undefined }): JSX.Element => (
+  <span class="text-xs font-semibold text-text-secondary">
+    {props.label}
+    {props.note === undefined ? null : <span class="ml-0.5 font-normal text-text-muted">{props.note}</span>}
+  </span>
+)
+
+export const FieldBox = (props: { readonly label: string; readonly note?: string | undefined; readonly hint?: string | undefined; readonly children: JSX.Element }): JSX.Element => (
   <label class="flex flex-col gap-1">
-    <span class="text-xs font-semibold text-text-secondary">{props.label}</span>
+    <LabelText label={props.label} note={props.note} />
     {props.children}
     {props.hint === undefined ? null : <span class="text-xs text-text-muted">{props.hint}</span>}
   </label>
 )
 
 /** A field of several inputs, under one label: a `label` element names one input, and a table has many. */
-export const FieldGroup = (props: { readonly label: string; readonly hint?: string | undefined; readonly children: JSX.Element }): JSX.Element => (
+export const FieldGroup = (props: { readonly label: string; readonly note?: string | undefined; readonly hint?: string | undefined; readonly children: JSX.Element }): JSX.Element => (
   <div class="flex flex-col gap-1" role="group" aria-label={props.label}>
-    <span class="text-xs font-semibold text-text-secondary">{props.label}</span>
+    <LabelText label={props.label} note={props.note} />
     {props.hint === undefined ? null : <span class="text-xs text-text-muted">{props.hint}</span>}
     {props.children}
   </div>
