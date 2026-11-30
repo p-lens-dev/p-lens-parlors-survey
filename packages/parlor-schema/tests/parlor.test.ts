@@ -4,7 +4,7 @@ import { columnAsked, columnLabel, columnPlaceholder, columnUnit, readAttributes
 import type { Submission, SurveyRecord } from "open-location-survey-kit"
 
 import { divideReport, observationLines } from "../src/broker"
-import { brokerOrder, parlorSchema } from "../src/parlor"
+import { parlorSchema } from "../src/parlor"
 import { parlorWords } from "../src/words"
 
 const PARLOR = { name: "マルハン上小田井駅前店", reading: "マルハンカミオタイエキマエテン", prefecture: "愛知県", address: "愛知県名古屋市西区貴生町68番地", keywords: ["上小田井マルハン"] }
@@ -127,6 +127,7 @@ describe("parlorSchema", () => {
   test("sets the corners most parlors have apart from those some have, and those from the rarest", () => {
     const corner = (parlorSchema.fields.find((field) => field.key === "prizes")?.kind as { columns: readonly Column[] }).columns.find((column) => column.key === "corner")
     const kind = corner?.kind.type === "choice" ? corner.kind : undefined
+    expect(kind?.options.slice(0, kind.breaks?.[0])).toEqual(["4円パチンコ", "20円スロット", "5円スロット", "1円パチンコ"])
     expect(kind?.breaks?.map((at) => kind.options[at])).toEqual(["2円パチンコ", "0.25円パチンコ"])
   })
   test("shows what ¥1,000 usually rents in a corner's empty count and writes nothing in, and calls the count and its unit by the corner's game", () => {
@@ -161,13 +162,11 @@ describe("parlorSchema", () => {
     expect(["4円パチンコ", "1円パチンコ", "20円スロット", "5円スロット", ""].map(shown)).toEqual([["2000"], ["2000"], ["500"], ["500"], [undefined]])
   })
 
-  test("refuses what was asked for and left blank — a replay's fee, its cap, sharing, a prize's sum, the broker's name — and takes it put away", () => {
+  test("refuses what was asked for and left blank — a replay's fee, its cap, sharing, a prize's sum — and takes it put away", () => {
     const tier = { corner: "4円パチンコ", rental: 250 }
     const prize = { name: "大", corner: "4円パチンコ", tokens: 1400 }
     expect([{ replayPaidOut: "", replayDeducted: "" }, { replayPaidOut: 125, replayDeducted: "" }, { replayCap: "" }, { share: "" }].map((blank) => reasons({ tiers: [{ ...tier, ...blank }] }, "amend"))).toEqual([["tiers:unanswered"], ["tiers:unanswered"], ["tiers:unanswered"], ["tiers:unanswered"]])
     expect(reasons({ prizes: [{ ...prize, yen: "" }] }, "amend")).toEqual(["prizes:unanswered"])
-    expect(reasons({ broker: "" }, "amend")).toEqual(["broker:unanswered"])
-    expect(reasons({ ...PARLOR, broker: "" })).toEqual(["broker:unanswered"])
     expect(reasons({ tiers: [tier], prizes: [prize] }, "amend")).toEqual([])
   })
 
@@ -266,27 +265,20 @@ const PRIZES = [
 const amending = (attributes: Record<string, unknown>): Submission => ({ observation: { kind: "amend", subject: SUBJECT, attributes: attributes as never }, provenance: SEEN })
 
 describe("a parlor's report divided between the parlor and the broker", () => {
-  test("keeps with the parlor what it takes for each prize and no yen, and gives the broker the rows with their sums, with its name", () => {
-    const { here, there } = divideReport(amending({ reading: "まるはんかみおたいえきまえてん", prizes: PRIZES, broker: "大阪景品センター" }))
+  test("keeps with the parlor what it takes for each prize and no yen, and gives the broker the rows with their sums", () => {
+    const { here, there } = divideReport(amending({ reading: "まるはんかみおたいえきまえてん", prizes: PRIZES }))
     expect(here?.observation).toEqual({
       kind: "amend",
       subject: SUBJECT,
       attributes: { reading: "まるはんかみおたいえきまえてん", prizes: [{ name: "小", corner: "4円パチンコ", tokens: 280 }, { name: "大", corner: "4円パチンコ", tokens: 1400 }, { name: "小", corner: "20円スロット", tokens: 25 }] },
     } as never)
-    expect(there?.observation).toEqual({ kind: "amend", subject: SUBJECT, attributes: { prizes: PRIZES, broker: "大阪景品センター" } } as never)
+    expect(there?.observation).toEqual({ kind: "amend", subject: SUBJECT, attributes: { prizes: PRIZES } } as never)
   })
 
-  test("is the parlor's whole where it says nothing of the broker, and the broker's whole where it says nothing else", () => {
+  test("is the parlor's whole where it says nothing of a prize", () => {
     const posted = amending({ tiers: [{ corner: "4円パチンコ", rental: 250 }] })
     expect(divideReport(posted)).toEqual({ here: posted, there: undefined })
-    const named = divideReport(amending({ broker: "大阪景品センター" }))
-    expect([named.here, named.there?.observation.kind === "amend" && named.there.observation.attributes]).toEqual([undefined, { broker: "大阪景品センター" }] as never)
-  })
-
-  test("gives the broker its name alone where the report names it and no prize", () => {
-    const { here, there } = divideReport(amending({ reading: "まるはんかみおたいえきまえてん", broker: "大阪景品センター" }))
-    expect(here?.observation).toEqual({ kind: "amend", subject: SUBJECT, attributes: { reading: "まるはんかみおたいえきまえてん" } } as never)
-    expect(there?.observation).toEqual({ kind: "amend", subject: SUBJECT, attributes: { broker: "大阪景品センター" } } as never)
+    expect(reasons({ broker: "大阪景品センター" }, "amend")).toEqual(["attributes:required"])
   })
 
   test("names a new parlor to the broker by its name, with where it was placed", () => {
@@ -300,7 +292,7 @@ describe("a parlor's report divided between the parlor and the broker", () => {
 describe("what was seen at a broker, as lines of the observations", () => {
   const record = (submission: Submission): SurveyRecord => ({ id: "0192f0a0-0000-7000-8000-000000000001", survey: "parlor", takenAt: "2026-10-11T09:00:00.000Z", license: "CC0-1.0", ...submission })
 
-  test("is a line a prize paid for, under the report's id and the observer's pseudonym, its corner as the lists write one, and no broker where none is named", () => {
+  test("is a line a prize paid for, under the report's id and the observer's pseudonym, its corner as the lists write one", () => {
     const there = divideReport(amending({ prizes: PRIZES })).there as Submission
     expect(observationLines(record(there)).map((line) => JSON.parse(line) as unknown)).toEqual([
       { parlor: "osm:way/1", observedOn: "2026-10-11", source: "on-site", game: "pachinko", tier: "4円", prize: "小", tokens: 280, yen: 1000, submission: "0192f0a0-0000-7000-8000-000000000001", observer: SEEN.contributor },
@@ -308,18 +300,6 @@ describe("what was seen at a broker, as lines of the observations", () => {
       { parlor: "osm:way/1", observedOn: "2026-10-11", source: "on-site", game: "pachislot", tier: "20円", prize: "小", tokens: 25, yen: 500, submission: "0192f0a0-0000-7000-8000-000000000001", observer: SEEN.contributor },
     ])
   })
-  test("keeps the broker's name where the report gives one", () => {
-    const there = divideReport(amending({ prizes: [PRIZES[0]], broker: "大阪景品センター" })).there as Submission
-    expect(observationLines(record(there)).map((line) => (JSON.parse(line) as { broker: string }).broker)).toEqual(["大阪景品センター"])
-  })
-
-  test("is one line of the name alone where the report names the broker and says no sum", () => {
-    const there = divideReport(amending({ broker: "大阪景品センター" })).there as Submission
-    expect(observationLines(record(there)).map((line) => JSON.parse(line) as unknown)).toEqual([
-      { parlor: "osm:way/1", observedOn: "2026-10-11", source: "on-site", broker: "大阪景品センター", submission: "0192f0a0-0000-7000-8000-000000000001", observer: SEEN.contributor },
-    ])
-  })
-
   test("is none for a parlor the list does not have yet", () => {
     const position = { latitude: 34.7, longitude: 135.5, method: "gps" as const, basemap: undefined }
     expect(observationLines(record({ observation: { kind: "add", attributes: { name: "新規店梅田", prizes: [PRIZES[0]] } as never, position }, provenance: SEEN }))).toEqual([])
@@ -328,28 +308,11 @@ describe("what was seen at a broker, as lines of the observations", () => {
 
 describe("a report that says what a prize takes or came to", () => {
   test("is set down however it was known and of whatever day, saying how it was known", () => {
-    const there = divideReport({ ...amending({ prizes: [PRIZES[0]], broker: "大阪景品センター" }), provenance: { ...SEEN, observedOn: "2026-11-01", source: { kind: "publication" } } }).there as Submission
+    const there = divideReport({ ...amending({ prizes: [PRIZES[0]] }), provenance: { ...SEEN, observedOn: "2026-11-01", source: { kind: "publication" } } }).there as Submission
     const line = JSON.parse(observationLines({ id: "0192f0a0-0000-7000-8000-000000000001", survey: "parlor", takenAt: "2026-10-11T09:00:00.000Z", license: "CC0-1.0", ...there })[0] ?? "{}") as { readonly source: string; readonly observedOn: string }
     expect([line.source, line.observedOn]).toEqual(["publication", "2026-11-01"])
   })
-  test("leaves out a broker's name of spaces or marks alone, neither refusing it nor keeping it", () => {
-    const refined = parlorSchema.refine?.({ prizes: [PRIZES[0]], broker: "、 " } as never, "amend")
-    expect(refined?.ok ? refined.value : undefined).toEqual({ prizes: [PRIZES[0]] } as never)
-    expect(reasons({ broker: "、" }, "amend")).toEqual(["attributes:required"])
-  })
-  test("names the broker with a prize or without", () => {
-    expect(reasons({ tiers: [{ corner: "4円パチンコ", rental: 250 }], prizes: [PRIZES[1]], broker: "大阪景品センター" }, "amend")).toEqual([])
-    expect(reasons({ broker: "大阪景品センター" }, "amend")).toEqual([])
-  })
 })
-
-
-describe("the order brokers' names are offered in", () => {
-  test("puts a name opening with its legal form in brackets first", () => {
-    expect(["関西三本珈琲(株)", "(一社)全国流通商適正化協会", "（株）東西", "あおば"].toSorted(brokerOrder)).toEqual(["(一社)全国流通商適正化協会", "（株）東西", "あおば", "関西三本珈琲(株)"])
-  })
-})
-
 describe("what a parlor's reports are called", () => {
   test("a report that the list has it wrong is called by the address and the position", () => {
     expect(parlorWords.observations.correct).toBe("住所や座標の間違い報告")
@@ -367,7 +330,7 @@ describe("what a parlor's reports are called", () => {
 
 describe("a report that the list has a parlor wrong", () => {
   test("takes the name, its reading, the address and the search words, and no rate or prize", () => {
-    expect(readAttributes(parlorSchema, { address: "名古屋市西区貴生町70番地", prizes: PRIZES, broker: "大阪景品センター" }, "correct")).toEqual({ ok: true, value: { address: "名古屋市西区貴生町70番地" } })
+    expect(readAttributes(parlorSchema, { address: "名古屋市西区貴生町70番地", prizes: PRIZES }, "correct")).toEqual({ ok: true, value: { address: "名古屋市西区貴生町70番地" } })
   })
 
   test("is the parlor's whole, nothing of it going to the brokers", () => {

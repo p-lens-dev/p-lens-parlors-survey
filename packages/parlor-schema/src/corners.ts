@@ -54,7 +54,7 @@ const cornerOf = (game: Corner["game"], rate: number, rental = RENTED_FOR[game] 
 
 /** The corners a report may choose, by how many parlors have them: the four most have, those some have, and those few have. */
 export const CORNER_GROUPS: readonly (readonly Corner[])[] = [
-  [cornerOf("pachinko", 4), cornerOf("pachinko", 1), cornerOf("pachislot", 20), cornerOf("pachislot", 5)],
+  [cornerOf("pachinko", 4), cornerOf("pachislot", 20), cornerOf("pachislot", 5), cornerOf("pachinko", 1)],
   [cornerOf("pachinko", 2), cornerOf("pachinko", 0.5), cornerOf("pachislot", 10), cornerOf("pachislot", 8), cornerOf("pachislot", 6, 153), cornerOf("pachislot", 2), cornerOf("pachislot", 1)],
   [cornerOf("pachinko", 0.25), cornerOf("pachinko", 0.2), cornerOf("pachislot", 0.5)],
 ]

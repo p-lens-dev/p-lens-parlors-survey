@@ -15,12 +15,11 @@ parlor takes for it and what the broker (特殊景品交換所, the booth that b
 special prizes) paid the reporter for it — chosen with
 the usual 100 for 極小, 500 for 小, 1000 for 中 and 5000 for 大 in sight, the sum
 typed only where it was another, and recorded as the usual one where none
-is typed — and the broker's name where it has
-one, with a prize or without. No report is refused for how it was known or for
+is typed. No report is refused for how it was known or for
 its day: what is set down says both, with the moment it was taken, for
 whoever reads it to choose what to trust. It is one report, published apart: the corners, and what each prize
 takes, in the parlor list's `tiers.jsonl`; and what the prizes came to at the
-broker, and its name, which is not the parlor's, in a
+broker, which is not the parlor's, in a
 repository of its own,
 [p-lens-brokers](https://github.com/p-lens-dev/p-lens-brokers) — not as a rate,
 but as a thing a player saw happen on a day. A row of a prize is refused
@@ -29,8 +28,7 @@ corner and the one prize seen there are reported together, and either alone
 is refused. The server divides the report in
 two, and no yen is filed in the parlor list's issue. What was seen at a listed
 parlor is added to p-lens-brokers' `data/observations.jsonl` as the report is
-taken, a line a row — or a line of the broker's name alone where the report
-names it and no prize — and published as it is, nobody reading it first.
+taken, a line a row, and published as it is, nobody reading it first.
 
 It is [open-location-survey-kit](packages/open-location-survey-kit) given a
 parlor schema. The kit collects facts first-hand, with provenance, under CC0,
@@ -143,7 +141,7 @@ is never refused: 違う店です sends it as new.
 
 はい、この店です turns it into a report on the listed parlor. One that has no
 position is given the pin, and the rest is offered to be sent next; one that
-has is told of the corners, the prizes, the broker and the search words, the
+has is told of the corners, the prizes and the search words, the
 name typed among these, and the pin is let go of. The reading and the address
 typed are let go of too, since the list has the parlor's own.
 
@@ -222,7 +220,7 @@ It is made as above, but for three things:
 
 Make the labels `survey`, `broker` and `add` on p-lens-brokers. With any of the
 three values, or the private key put in below, missing, a report that says
-what was received at a broker, or names one, is not taken.
+what was received at a broker is not taken.
 
 **2. Make a Cloudflare Turnstile site**
 

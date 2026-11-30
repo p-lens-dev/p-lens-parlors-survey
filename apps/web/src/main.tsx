@@ -1,5 +1,5 @@
 import readingModel from "@p-lens-survey/parlor-reading/model.bin?url"
-import { brokerOrder, parlorSchema, parlorWords } from "@p-lens-survey/parlor-schema"
+import { parlorSchema, parlorWords } from "@p-lens-survey/parlor-schema"
 import { render } from "solid-js/web"
 import { GSI_PALE, type ListedSubject } from "open-location-survey-kit"
 import { SurveyApp, type SurveyConfig, type TakenReport } from "open-location-survey-kit/web"
@@ -50,7 +50,7 @@ const config: SurveyConfig = {
   branding: { ...branding, privacy },
   listBase: import.meta.env.VITE_LIST_URL,
   listFiles: ["parlors.jsonl", "unplaced.jsonl"],
-  offered: { broker: { base: import.meta.env.VITE_BROKERS_URL, file: "observations.jsonl", key: "broker", order: brokerOrder } },
+  offered: {},
   basemap: GSI_PALE,
   start: { latitude: 36.2, longitude: 137.8, zoom: 4.6 },
   groupField: "prefecture",

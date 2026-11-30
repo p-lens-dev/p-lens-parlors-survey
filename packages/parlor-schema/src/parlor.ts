@@ -165,26 +165,13 @@ const withSum = (row: Row): Row => {
 }
 
 /**
- * Attributes without a broker's name that names nothing — spaces or marks
- * alone, such as 「、」 — which is no name to keep, and is left out rather
- * than refused or kept as 「交換所」.
- */
-const withoutUnnamedBroker = (attributes: Attributes): Attributes => {
-  const broker = text(attributes, "broker")
-  return broker === undefined || LETTER.test(broker.normalize("NFKC")) ? attributes : Object.fromEntries(Object.entries(attributes).filter(([key]) => key !== "broker"))
-}
-
-/**
  * The rules of a parlor beyond each field's kind: a real name with its
  * branch, a reading and search words that are not junk, an address down
  * to the municipality and the street number, in the prefecture chosen, and
- * corners that read as corners. A broker's name that names nothing is
- * left out, and a prize that names no sum is of the sum its name was chosen
- * with.
+ * corners that read as corners. A prize that names no sum is of the sum its
+ * name was chosen with.
  */
-export const refineParlor = (sent: Attributes): Result<Attributes, readonly Problem[]> => {
-  const attributes = withoutUnnamedBroker(sent)
-  if (Object.keys(attributes).length === 0) return Err([{ field: "attributes", reason: "required" }])
+export const refineParlor = (attributes: Attributes): Result<Attributes, readonly Problem[]> => {
   const name = text(attributes, "name")
   const reading = text(attributes, "reading")
   const keywords = attributes["keywords"]
@@ -308,7 +295,7 @@ const TIERS: Field = {
     type: "rows",
     maxCount: CORNERS.length,
     add: "コーナーを追加",
-    tucks: { replay: { add: "再プレイ手数料を追加", away: "再プレイ手数料をやめる" }, cap: { add: "再プレイ上限を追加", away: "再プレイ上限をやめる" }, share: { add: "持玉共有（分割）を追加", away: "持玉共有（分割）をやめる" } },
+    tucks: { replay: { add: "再プレイ手数料を取る場合の手入力", away: "再プレイ手数料をやめる" }, cap: { add: "再プレイ上限を手入力", away: "再プレイ上限をやめる" }, share: { add: "持玉共有（分割）の可否を入力", away: "持玉共有（分割）をやめる" } },
     columns: [
       { key: "corner", label: "遊技コーナー", kind: { type: "choice", options: CORNER_OPTIONS, breaks: CORNER_BREAKS }, required: true },
       { key: "rental", label: "貸し数", labelNote: "(千円あたり)", kind: { type: "number", min: 1, max: MOST_TOKENS }, required: false, labelBy: { column: "corner", labels: wordsByCorner({ pachinko: "貸玉数", pachislot: "貸メダル数" }) }, unitBy: TOKEN_UNITS, placeholderBy: usualRental },
@@ -396,31 +383,6 @@ export const PRIZES: Field = {
 }
 
 /**
- * The name of the broker that bought the special prizes, said with what it
- * paid. Most brokers have none a player would know, so it is put away
- * beside the prizes until asked for.
- */
-/**
- * The order brokers' names already given are offered in: a name opening
- * with its legal form in brackets — (一社)全国流通商適正化協会, (株)… — ahead
- * of the rest, then as Japanese sorts them.
- */
-export const brokerOrder = (left: string, right: string): number => {
-  const bracketed = (name: string): boolean => /^[(（]/.test(name.trim())
-  return Number(bracketed(right)) - Number(bracketed(left)) || left.localeCompare(right, "ja")
-}
-
-export const BROKER: Field = {
-  key: "broker",
-  label: "交換所名",
-  hint: "特殊景品を買い取る交換所に名前があれば",
-  kind: { type: "text", maxLength: 30 },
-  required: false,
-  amendable: true,
-  tuckedBeside: { field: "prizes", add: "交換所名も追加", away: "交換所名をやめる" },
-}
-
-/**
  * A pachinko or pachislot parlor, as app.p-lens.jp's parlor list keeps one,
  * and its corners by rate, which the list keeps in a file of their own
  * (`tiers.jsonl`): a parlor has as many as it has, so they are rows. A
@@ -455,7 +417,6 @@ export const parlorSchema: SurveySchema = {
     { key: "keywords", label: "検索語", hint: "略称などを読点で区切って（例：Dステ、ディーステ）", kind: { type: "words", maxCount: 10, maxLength: 30 }, required: false, amendable: true, askedInCorrection: "identity" },
     TIERS,
     PRIZES,
-    BROKER,
   ],
   refine: refineParlor,
   sameName: sameParlorName,

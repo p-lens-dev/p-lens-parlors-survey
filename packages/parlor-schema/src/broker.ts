@@ -1,7 +1,7 @@
 import type { Attributes, AttributeValue, Row, Submission, SurveyRecord, SurveySchema } from "open-location-survey-kit"
 
 import { cornerCalled } from "./corners"
-import { BROKER, PRIZES } from "./parlor"
+import { PRIZES } from "./parlor"
 
 /**
  * What a player saw special prizes come to at a broker, where it cannot be
@@ -14,7 +14,7 @@ export const brokerSchema: SurveySchema = {
   noun: "交換所での観測",
   nameField: "name",
   observations: ["add", "amend"],
-  fields: [{ key: "name", label: "店名", kind: { type: "text", maxLength: 30 }, required: true, amendable: false }, PRIZES, BROKER],
+  fields: [{ key: "name", label: "店名", kind: { type: "text", maxLength: 30 }, required: true, amendable: false }, PRIZES],
 }
 
 const isRows = (value: AttributeValue | undefined): value is readonly Row[] => Array.isArray(value) && value.every((item) => typeof item === "object")
@@ -22,45 +22,36 @@ const isRows = (value: AttributeValue | undefined): value is readonly Row[] => A
 /** A prize's row as the parlor's side keeps it: without what the broker paid. */
 const withoutYen = (row: Row): Row => Object.fromEntries(Object.entries(row).filter(([key]) => key !== "yen"))
 
-/** Attributes without the keys named, and without a table left with no row. */
-const without = (attributes: Attributes, keys: readonly string[]): Attributes =>
-  Object.fromEntries(Object.entries(attributes).filter(([key, value]) => !keys.includes(key) && !(Array.isArray(value) && value.length === 0)))
-
 /**
  * A parlor's report divided between its two keepers. What was seen of the
- * broker — the rows of its prizes, each with its sum, and the broker's name,
- * with a prize or without — goes to p-lens-brokers; everything the parlor
- * itself posts stays, its prizes with what they take and no yen, so
- * neither a sum nor a broker is filed with the parlor. A report that says
- * nothing of the broker is the parlor's whole; one that says nothing else
- * is the broker's whole.
+ * broker — the rows of its prizes, each with its sum — goes to
+ * p-lens-brokers; everything the parlor itself posts stays, its prizes with
+ * what they take and no yen, so no sum is filed with the parlor. A report
+ * with no prize is the parlor's whole.
  */
 export const divideReport = (submission: Submission): { readonly there: Submission | undefined; readonly here: Submission | undefined } => {
   const observation = submission.observation
   if (observation.kind !== "add" && observation.kind !== "amend") return { there: undefined, here: submission }
   const prizes = observation.attributes["prizes"]
-  const paid = isRows(prizes) ? prizes : []
-  if (paid.length === 0 && observation.attributes["broker"] === undefined) return { there: undefined, here: submission }
-  const kept = without({ ...observation.attributes, prizes: paid.map(withoutYen) }, ["broker"])
-  const seen: Attributes = without({ prizes: paid, broker: observation.attributes["broker"] ?? "" }, observation.attributes["broker"] === undefined ? ["broker"] : [])
+  if (!isRows(prizes) || prizes.length === 0) return { there: undefined, here: submission }
+  const kept: Attributes = { ...observation.attributes, prizes: prizes.map(withoutYen) }
   return observation.kind === "add"
     ? {
         here: { ...submission, observation: { ...observation, attributes: kept } },
-        there: { ...submission, observation: { ...observation, attributes: { name: observation.attributes["name"] ?? "", ...seen } } },
+        there: { ...submission, observation: { ...observation, attributes: { name: observation.attributes["name"] ?? "", prizes } } },
       }
     : {
-        here: Object.keys(kept).length === 0 ? undefined : { ...submission, observation: { ...observation, attributes: kept } },
-        there: { ...submission, observation: { ...observation, attributes: seen } },
+        here: { ...submission, observation: { ...observation, attributes: kept } },
+        there: { ...submission, observation: { ...observation, attributes: { prizes } } },
       }
 }
 
-/** One prize paid for, as a line of p-lens-brokers' observations: its fields in the order its README gives them; a broker the report does not name, no `broker` at all. */
-const lineOf = (record: SurveyRecord, parlor: string, broker: string | undefined, row: Row): string =>
+/** One prize paid for, as a line of p-lens-brokers' observations: its fields in the order its README gives them. */
+const lineOf = (record: SurveyRecord, parlor: string, row: Row): string =>
   JSON.stringify({
     parlor,
     observedOn: record.provenance.observedOn,
     source: record.provenance.source.kind,
-    broker,
     game: cornerCalled(row["corner"])?.game,
     tier: cornerCalled(row["corner"])?.tier,
     prize: row["name"],
@@ -70,28 +61,20 @@ const lineOf = (record: SurveyRecord, parlor: string, broker: string | undefined
     observer: record.provenance.contributor,
   })
 
-/** The broker's name alone, as a line of p-lens-brokers' observations: where, on which day and how it was known, and nothing of what was paid. */
-const nameLineOf = (record: SurveyRecord, parlor: string, broker: string): string =>
-  JSON.stringify({ parlor, observedOn: record.provenance.observedOn, source: record.provenance.source.kind, broker, submission: record.id, observer: record.provenance.contributor })
-
 /**
  * The broker's part of a report as lines of p-lens-brokers'
  * `observations.jsonl`, a line a prize that was paid for: where, on which
  * day and how it was known, at which corner, what the parlor took for the
- * prize and what the broker — by its name, where the report gives one —
- * paid, under the report's id and the observer's pseudonym. No report is
+ * prize and what the broker paid, under the report's id and the observer's pseudonym. No report is
  * refused for how it was known or for its day: the line says both, and
  * the moment it was taken stands in its id, for whoever reads the lines to
- * choose which to trust. A part that names the broker
- * and says no sum is one line of the name alone. None for a part about a
+ * choose which to trust. None for a part about a
  * parlor the list does not have yet.
  */
 export const observationLines = (record: SurveyRecord): readonly string[] => {
   const observation = record.observation
   if (observation.kind !== "amend") return []
   const prizes = observation.attributes["prizes"]
-  const broker = typeof observation.attributes["broker"] === "string" ? observation.attributes["broker"] : undefined
   const paid = (isRows(prizes) ? prizes : []).filter((row) => cornerCalled(row["corner"]) !== undefined)
-  if (paid.length === 0) return broker === undefined ? [] : [nameLineOf(record, observation.subject.id, broker)]
-  return paid.map((row) => lineOf(record, observation.subject.id, broker, row))
+  return paid.map((row) => lineOf(record, observation.subject.id, row))
 }

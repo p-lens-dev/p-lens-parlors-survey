@@ -252,7 +252,7 @@ const RowsInput = (props: {
                 const by = (): string => joined().field.joins?.by ?? ""
                 return (
                   <>
-                    <hr class="border-border" />
+                    <hr class="mt-2 border-border" />
                     <RowCells
                       columns={typedColumns(joined().field)}
                       tucks={joined().kind.tucks}
