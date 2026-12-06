@@ -93,6 +93,12 @@ export interface Words {
     readonly alike: string
     readonly alikeYes: string
     readonly alikeNo: string
+    /** Over what others have already told of a thing, at the top of a report that tells more of it. */
+    readonly told: string
+    /** At its top right, switching what is told to the day each was told. */
+    readonly toldDays: string
+    /** There once switched, switching back to what is told. */
+    readonly toldValues: string
     /** On the way back to the page that sent the person, once their report is taken. */
     readonly returnToCaller: string
     readonly goneGuide: string
@@ -225,6 +231,9 @@ export const japanese: Words = {
     alike: "近くに、一覧にあるものが見つかりました。これのことですか？",
     alikeYes: "はい、これです",
     alikeNo: "違うものです",
+    told: "提供済みの情報",
+    toldDays: "提供日を表示",
+    toldValues: "内容を表示",
     returnToCaller: "もとのページに戻る",
     goneGuide: "なくなったこと（閉鎖の貼り紙、看板の撤去、別のものになっている など）を確かめたら知らせてください。",
     goneOnHint: "日がわからなければ空のままにしてください。",

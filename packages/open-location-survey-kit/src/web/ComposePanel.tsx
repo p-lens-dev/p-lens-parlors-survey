@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, For, Index, Match, on, Show, splitProps, Switch, type JSX } from "solid-js"
 
 import type { ListedSubject } from "../core/listed"
+import type { Told } from "../core/told"
 import type { Source } from "../core/observation"
 import { problemText } from "../core/problem-text"
 import { columnAsked, columnPlaceholder, columnUnit, kindUnit, tuckAdd, type Column, type Field, type ObservationKind, type Problem } from "../core/schema"
@@ -382,9 +383,27 @@ const fieldsFor = (config: SurveyConfig, kind: ObservationKind, reach: Draft["re
 const askedFields = (config: SurveyConfig, kind: ObservationKind, reach: Draft["reach"]): readonly Field[] =>
   kind === "add" ? [] : fieldsFor(config, kind, reach).filter((field) => field.askedInCorrection !== undefined && !asksNames(config.schema, reach, field))
 
-/** What tells a listed thing apart under its name, in a report that corrects it: the correctable fields asked for only when asked to, in this report or another. */
+/** Whether a field is the reading of a thing's name. */
+const readsName = (config: SurveyConfig, field: Field): boolean => field.kind.type === "kana" && field.kind.readsFrom === config.schema.nameField
+
+/**
+ * What tells a listed thing apart under its name, in a report that corrects
+ * it: the correctable fields asked for only when asked to, in this report or
+ * another. Its other names are left out, and so is its name's reading in a
+ * report that tells more of it, where the name is not what is at issue.
+ */
 const identifyingFields = (config: SurveyConfig, kind: ObservationKind, reach: Draft["reach"]): readonly Field[] =>
-  kind === "amend" || kind === "correct" ? config.schema.fields.filter((field) => field.amendable && !asksNames(config.schema, reach, field) && field.askedInCorrection !== undefined && field.key !== config.schema.nameField) : []
+  kind === "amend" || kind === "correct"
+    ? config.schema.fields.filter(
+        (field) =>
+          field.amendable &&
+          !asksNames(config.schema, reach, field) &&
+          field.askedInCorrection !== undefined &&
+          field.key !== config.schema.nameField &&
+          field.key !== config.schema.alsoCalledIn &&
+          !(kind === "amend" && readsName(config, field)),
+      )
+    : []
 
 /** The keys of a table and of the one joined to it: what is put away beside either is put away beside both. */
 const tablesOf = (config: SurveyConfig, field: Field): readonly string[] => [field.key, ...config.schema.fields.filter((other) => other.joins?.field === field.key).map((other) => other.key)]
@@ -582,6 +601,51 @@ const AlikeAsked = (props: {
 }
 
 /**
+ * What others have already told of the thing, laid out whole above the
+ * form, so the person sees it before typing; where the survey knows the day
+ * each was told, a small switch at its top right turns the cells to those
+ * days and back, the rows and their heads left as they are.
+ */
+const ToldTable = (props: { readonly words: { readonly title: string; readonly days: string; readonly values: string }; readonly told: Told }): JSX.Element => {
+  const [showing, setShowing] = createSignal<"values" | "days">("values")
+  const rows = (): readonly (readonly string[])[] => (showing() === "days" ? (props.told.days ?? props.told.rows) : props.told.rows)
+  return (
+  <section class="flex flex-col gap-1.5 rounded-md bg-surface-3 px-3 py-2" aria-label={props.words.title}>
+    <div class="flex items-baseline justify-between gap-2">
+      <h3 class="text-xs font-semibold text-text-secondary">{props.words.title}</h3>
+      <Show when={props.told.days !== undefined}>
+        <button
+          type="button"
+          class="shrink-0 text-xs text-text-muted underline underline-offset-2 hover:text-text-primary"
+          aria-pressed={showing() === "days"}
+          onClick={() => setShowing((was) => (was === "days" ? "values" : "days"))}
+        >
+          {showing() === "days" ? props.words.values : props.words.days}
+        </button>
+      </Show>
+    </div>
+    <table class="w-full text-sm text-text-primary">
+      <thead>
+        <tr>
+          <For each={props.told.columns}>{(column) => <th class="py-0.5 pr-3 text-left text-xs font-normal text-text-muted">{column}</th>}</For>
+        </tr>
+      </thead>
+      <tbody>
+        <For each={rows()}>
+          {(row) => (
+            <tr>
+              <For each={row}>{(cell) => <td class="py-0.5 pr-3 tabular-nums">{cell}</td>}</For>
+            </tr>
+          )}
+        </For>
+      </tbody>
+    </table>
+    <Show when={props.told.note}>{(note) => <p class="text-xs text-text-muted">{note()}</p>}</Show>
+  </section>
+  )
+}
+
+/**
  * The form a report is written in, whatever it reports: the fields its kind
  * needs, a position when it places something, how it was learned, the day,
  * and the two consents. Until it has the position it needs, what sends it
@@ -591,6 +655,8 @@ export const ComposePanel = (props: {
   readonly config: SurveyConfig
   /** What each field offers, as far as it has been read. */
   readonly offers: Offers
+  /** What others have already told of the thing, where this kind of report shows it. */
+  readonly told: Told | undefined
   readonly draft: Draft
   readonly sending: Sending
   readonly today: string
@@ -623,8 +689,12 @@ export const ComposePanel = (props: {
       <div>
         <h2 class="text-lg font-bold text-text-primary">{words.observations[props.draft.kind]}</h2>
         <Show when={props.draft.subject}>{(subject) => <p class="text-sm text-text-secondary">{subject().name}</p>}</Show>
-        <For each={identifyingFields(props.config, props.draft.kind, props.draft.reach)}>{(field) => <Show when={listedText(props.draft, field)}>{(text) => <p class="text-sm text-text-secondary">{text()}</p>}</Show>}</For>
+        <For each={identifyingFields(props.config, props.draft.kind, props.draft.reach)}>
+          {(field) => <Show when={listedText(props.draft, field)}>{(text) => <p class="text-sm text-text-secondary">{text()}</p>}</Show>}
+        </For>
       </div>
+
+      <Show when={props.told}>{(told) => <ToldTable words={{ title: words.ui.told, days: words.ui.toldDays, values: words.ui.toldValues }} told={told()} />}</Show>
 
       <Show when={props.draft.kind === "locate" || props.draft.kind === "correct"}>
         <PositionRow config={props.config} draft={props.draft} onPlace={props.onPlace} />

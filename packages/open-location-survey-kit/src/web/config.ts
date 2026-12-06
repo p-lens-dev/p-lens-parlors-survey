@@ -5,6 +5,7 @@ import type { SurveySchema } from "../core/schema"
 import type { Words } from "../core/words"
 import type { Callers } from "./caller"
 import type { OfferedSource } from "./offered"
+import type { ToldSource } from "./told"
 
 /**
  * What makes a survey this survey and nobody else's: its name, what it says
@@ -68,6 +69,8 @@ export interface SurveyConfig {
   readonly approximate: ApproximateSource | undefined
   /** Where the text fields that offer what others have already given read it from, by field key. */
   readonly offered: Readonly<Record<string, OfferedSource>>
+  /** What others have already told of a thing, shown at the top of the reports that tell more of it; none shows nothing. */
+  readonly told: ToldSource | undefined
   readonly basemap: Basemap
   /** Where the map opens. */
   readonly start: { readonly latitude: number; readonly longitude: number; readonly zoom: number }

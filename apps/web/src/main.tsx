@@ -1,5 +1,5 @@
 import readingModel from "@p-lens-survey/parlor-reading/model.bin?url"
-import { parlorSchema, parlorWords } from "@p-lens-survey/parlor-schema"
+import { parlorSchema, parlorWords, toldRates } from "@p-lens-survey/parlor-schema"
 import { render } from "solid-js/web"
 import { GSI_PALE, type ListedSubject } from "open-location-survey-kit"
 import { SurveyApp, type SurveyConfig, type TakenReport } from "open-location-survey-kit/web"
@@ -52,6 +52,14 @@ const config: SurveyConfig = {
   listFiles: ["parlors.jsonl", "unplaced.jsonl"],
   approximate: { file: "approximate.jsonl", stands: (subject, line) => line["address"] === `${text(subject, "prefecture")}${text(subject, "address")}` },
   offered: {},
+  told: {
+    files: [
+      { base: import.meta.env.VITE_LIST_URL, file: "tiers.jsonl" },
+      { base: import.meta.env.VITE_BROKERS_URL, file: "observations.jsonl" },
+    ],
+    kinds: ["amend"],
+    read: toldRates,
+  },
   basemap: GSI_PALE,
   start: { latitude: 36.2, longitude: 137.8, zoom: 4.6 },
   groupField: "prefecture",

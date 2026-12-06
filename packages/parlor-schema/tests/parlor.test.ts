@@ -241,10 +241,10 @@ describe("parlorSchema", () => {
     expect(reasons({ tiers, prizes: [prize] }, "amend")).toEqual([])
   })
 
-  test("heads the corners 料金 and the prizes 交換率, and the two together 料金と交換率", () => {
+  test("heads the corners 料金 and the prizes 交換率, and the two together 料金と交換率を知らせる", () => {
     const labelled = (key: string) => parlorSchema.fields.find((field) => field.key === key)?.label
     expect([labelled("tiers"), labelled("prizes")]).toEqual(["料金", "交換率"])
-    expect(parlorSchema.fields.find((field) => field.key === "prizes")?.joins).toMatchObject({ field: "tiers", by: "corner", label: "料金と交換率" })
+    expect(parlorSchema.fields.find((field) => field.key === "prizes")?.joins).toMatchObject({ field: "tiers", by: "corner", label: "料金と交換率を知らせる" })
   })
 
   test("takes a report of a day up to half a year ahead: a change posted before it comes", () => {
