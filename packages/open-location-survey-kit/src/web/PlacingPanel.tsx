@@ -5,14 +5,17 @@ import { Button, CloseButton } from "./controls"
 
 type Locating = { readonly type: "idle" } | { readonly type: "locating" } | { readonly type: "failed" }
 
+/** What came of pressing to place: taken, or not, the map not having been moved from where the page took it to be about this thing or to show another. */
+export type Decision = "decided" | "unmoved" | "elsewhere"
+
 /** What floats over the map's corner while a position is placed under its crosshair, kept low so the map it is placed on stays in sight on a phone. */
-export const PlacingPanel = (props: { readonly words: Words; readonly onLocate: () => Promise<boolean>; readonly onDecide: () => "decided" | "unmoved"; readonly onClose: () => void }): JSX.Element => {
+export const PlacingPanel = (props: { readonly words: Words; readonly onLocate: () => Promise<boolean>; readonly onDecide: () => Decision; readonly onClose: () => void }): JSX.Element => {
   const [locating, setLocating] = createSignal<Locating>({ type: "idle" })
   const locate = async (): Promise<void> => {
     setLocating({ type: "locating" })
     setLocating((await props.onLocate()) ? { type: "idle" } : { type: "failed" })
   }
-  const [decision, setDecision] = createSignal<"decided" | "unmoved">("decided")
+  const [decision, setDecision] = createSignal<Decision>("decided")
   const words = props.words.ui
   return (
     <div class="flex flex-col gap-1.5">
@@ -27,6 +30,11 @@ export const PlacingPanel = (props: { readonly words: Words; readonly onLocate: 
       <Show when={decision() === "unmoved"}>
         <p class="text-xs text-negative" role="alert">
           {words.placeMoveFirst}
+        </p>
+      </Show>
+      <Show when={decision() === "elsewhere"}>
+        <p class="text-xs text-negative" role="alert">
+          {words.placeElsewhere}
         </p>
       </Show>
       <div class="flex gap-2">

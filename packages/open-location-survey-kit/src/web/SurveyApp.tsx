@@ -23,7 +23,7 @@ import { SurveyFrame } from "./frame/SurveyFrame"
 import { TitleBar } from "./frame/TitleBar"
 import { createNavigation, type Navigation } from "./navigation"
 import { findOf, paneOf, showingOf, type Place, type Showing } from "./place"
-import { PlacingPanel } from "./PlacingPanel"
+import { PlacingPanel, type Decision } from "./PlacingPanel"
 import { sendReport, type SendError } from "./send"
 import { SubjectPanel } from "./SubjectPanel"
 import { SurveyMap, type Focus, type MapPoint } from "./SurveyMap"
@@ -41,15 +41,19 @@ interface Rest {
   readonly draft: Draft
 }
 
+/**
+ * Who last took the map where it is: the person, by moving it or asking for
+ * their GPS fix, or the page, to show a listed thing at its position or about
+ * where it is.
+ */
+type View = { readonly by: "person" } | { readonly by: "page"; readonly id: string; readonly at: "position" | "approximate" }
+
 /** Below this width there is room for one pane at a time. */
 const NARROW_BELOW = 768
 
 /** How close the map goes to a GPS fix: near enough to pick an entrance when placing, the streets around when looking. */
 const PLACING_ZOOM = 18
 const AROUND_ZOOM = 15
-
-/** How near to about where a thing is a pin is taken for the map not having been moved from there, in metres. */
-const UNMOVED_METRES = 3
 
 /** A GPS fix counts as where the position came from only while the map still sits on it, to within a few metres. */
 const GPS_TOLERANCE_METRES = 3
@@ -118,7 +122,7 @@ const Survey = (props: { readonly config: SurveyConfig; readonly list: SurveyLis
   const [card, setCard] = createSignal<"closed" | "open">("closed")
   const [turnstile, setTurnstile] = createSignal<string | undefined>()
   const [query, setQuery] = createSignal(props.find)
-  const held: { center: MapPoint; gps: MapPoint | undefined } = { center: { latitude: config.start.latitude, longitude: config.start.longitude }, gps: undefined }
+  const held: { center: MapPoint; gps: MapPoint | undefined; view: View } = { center: { latitude: config.start.latitude, longitude: config.start.longitude }, gps: undefined, view: { by: "person" } }
   const today = localDay(new Date())
   const toldOf = (draft: Draft): Told | undefined => (draft.subject === undefined || !(config.told?.kinds ?? []).includes(draft.kind) ? undefined : props.told.get(draft.subject.id))
   const subjects = createMemo(() => new Map([...props.list.placed, ...props.list.unplaced, ...met()].map((subject) => [subject.id, subject] as const)))
@@ -158,8 +162,13 @@ const Survey = (props: { readonly config: SurveyConfig; readonly list: SurveyLis
     const subject = about()
     if (subject === undefined) return
     setMarked(subject.id)
-    if (subject.position !== undefined) setFocus({ point: subject.position, zoom: 17, stamp: Date.now() })
-    else if (subject.approximate !== undefined) setFocus({ point: subject.approximate, zoom: AROUND_ZOOM, stamp: Date.now() })
+    if (subject.position !== undefined) {
+      held.view = { by: "page", id: subject.id, at: "position" }
+      setFocus({ point: subject.position, zoom: 17, stamp: Date.now() })
+    } else if (subject.approximate !== undefined) {
+      held.view = { by: "page", id: subject.id, at: "approximate" }
+      setFocus({ point: subject.approximate, zoom: AROUND_ZOOM, stamp: Date.now() })
+    }
   })
 
   const wide = (): boolean => arrangement() === "wide"
@@ -187,6 +196,7 @@ const Survey = (props: { readonly config: SurveyConfig; readonly list: SurveyLis
     const point = await currentPosition()
     if (point === undefined) return false
     held.gps = point
+    held.view = { by: "person" }
     setFocus({ point, zoom, stamp: Date.now() })
     return true
   }
@@ -198,15 +208,18 @@ const Survey = (props: { readonly config: SurveyConfig; readonly list: SurveyLis
   }
 
   /**
-   * Takes the map's centre as the position, but not where the map was taken to
-   * be about the thing and has not been moved from: that was worked out, and
-   * would be sent as seen.
+   * Takes the map's centre as the position, but not where the page took the
+   * map and the person has not moved it since: about where the thing is was
+   * worked out, and would be sent as seen; and where another thing was shown,
+   * a new one would be placed on it, however far it is from where the new one
+   * is.
    */
-  const decide = (draft: Draft): "decided" | "unmoved" => {
+  const decide = (draft: Draft): Decision => {
     const center = held.center
     const byGps = held.gps !== undefined && metresBetween(held.gps, center) <= GPS_TOLERANCE_METRES
-    const about = draft.subject?.approximate
-    if (!byGps && about !== undefined && metresBetween(about, center) <= UNMOVED_METRES) return "unmoved"
+    const view = held.view
+    if (!byGps && view.by === "page" && view.id !== draft.subject?.id) return "elsewhere"
+    if (!byGps && view.by === "page" && view.at === "approximate") return "unmoved"
     const position = byGps
       ? { latitude: center.latitude, longitude: center.longitude, method: "gps" as const, basemap: undefined }
       : { latitude: center.latitude, longitude: center.longitude, method: "pin" as const, basemap: config.basemap.id }
@@ -382,6 +395,7 @@ const Survey = (props: { readonly config: SurveyConfig; readonly list: SurveyLis
             if (showing().type !== "placing") look(id)
           }}
           onCenter={(point) => (held.center = point)}
+          onMoved={() => (held.view = { by: "person" })}
         />
         <Show
           when={showing().type === "placing" ? composing() : undefined}

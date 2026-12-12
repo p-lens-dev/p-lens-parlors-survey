@@ -110,6 +110,8 @@ export interface Words {
     readonly approximateOnly: string
     /** Where a position would be placed just where the map went to be about the thing. */
     readonly placeMoveFirst: string
+    /** Where a position would be placed just where the map went to show another thing, and has not been moved from. */
+    readonly placeElsewhere: string
     /** Before the nickname of whoever reported where a thing is. */
     readonly positionCredit: string
     readonly optional: string
@@ -241,6 +243,7 @@ export const japanese: Words = {
     noPositionYet: "まだ地図上の座標がわかっていません。",
     approximateOnly: "地図の位置はおおよそです。正確な位置情報がわかっていません。情報提供をお願いします。",
     placeMoveFirst: "いまの位置はおおよそです。地図を動かして、実際の入口に合わせてください。",
+    placeElsewhere: "地図はほかのものを見たときの場所のままです。地図を動かして、十字を入口に合わせてください。",
     positionCredit: "座標情報提供者: ",
     optional: "（任意）",
     addRow: "行を追加",

@@ -170,6 +170,8 @@ export const SurveyMap = (props: {
   readonly focus: Focus | undefined
   readonly onSelect: (id: string) => void
   readonly onCenter: (point: MapPoint) => void
+  /** When the person moves the map themselves, by dragging, zooming or its buttons, and not when the page takes it somewhere. */
+  readonly onMoved: () => void
 }): JSX.Element => {
   const held: { map: MapLibreMap | undefined; container: HTMLDivElement | undefined; watcher: ResizeObserver | undefined } = { map: undefined, container: undefined, watcher: undefined }
 
@@ -193,6 +195,9 @@ export const SurveyMap = (props: {
     map.on("mouseenter", PRESSED, () => map.getCanvas().style.setProperty("cursor", "pointer"))
     map.on("mouseleave", PRESSED, () => map.getCanvas().style.removeProperty("cursor"))
     map.on("zoomstart", () => foldAttribution(map))
+    map.on("movestart", (event) => {
+      if (event.originalEvent !== undefined) props.onMoved()
+    })
     map.on("move", () => {
       const center = map.getCenter()
       props.onCenter({ latitude: center.lat, longitude: center.lng })
