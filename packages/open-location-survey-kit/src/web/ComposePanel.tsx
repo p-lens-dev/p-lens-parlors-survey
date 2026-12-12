@@ -741,7 +741,7 @@ export const ComposePanel = (props: {
         )}
       </For>
 
-      <Show when={props.draft.kind === "add"}>
+      <Show when={props.draft.kind === "add" && props.config.schema.addPosition !== "later"}>
         <PositionRow config={props.config} draft={props.draft} onPlace={props.onPlace} />
       </Show>
       <Show when={props.draft.kind === "gone"}>

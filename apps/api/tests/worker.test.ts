@@ -10,7 +10,7 @@ const report = (attributes: Record<string, unknown>) =>
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       submission: {
-        observation: { kind: "add", attributes, position: { latitude: 34.7041, longitude: 135.5011, method: "pin", basemap: "gsi-pale" } },
+        observation: { kind: "add", attributes },
         provenance: { source: { kind: "on-site" }, observedOn: new Date().toISOString().slice(0, 10), contributor: "0192f0a0-1234-7abc-8def-0123456789ab" },
       },
       consent: { cc0: true, notCopied: true },

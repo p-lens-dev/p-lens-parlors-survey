@@ -33,7 +33,7 @@ export interface SubjectRef {
  * kind of its own so that nothing that takes in a first position takes it in.
  */
 export type Observation =
-  | { readonly kind: "add"; readonly attributes: Attributes; readonly position: Position }
+  | { readonly kind: "add"; readonly attributes: Attributes; readonly position: Position | undefined }
   | { readonly kind: "locate"; readonly subject: SubjectRef; readonly position: Position }
   | { readonly kind: "correct"; readonly subject: SubjectRef; readonly position: Position | undefined; readonly attributes: Attributes }
   | { readonly kind: "gone"; readonly subject: SubjectRef; readonly goneOn?: string }
@@ -177,13 +177,19 @@ const failures = (results: readonly Result<unknown, Problem>[]): readonly Proble
 const kindOf = (value: unknown, schema: SurveySchema): ObservationKind | undefined =>
   schema.observations.find((kind) => kind === value)
 
+/** Where a new thing is, as its survey asks: given and read, or not given where the survey leaves it to a report of where it is. */
+const addPositionOf = (value: unknown, judging: Judging): Result<Position | undefined, Problem> => {
+  if (judging.schema.addPosition !== "later") return positionOf(value, judging.basemaps)
+  return value === undefined ? Ok(undefined) : Err({ field: "position", reason: "not-allowed" })
+}
+
 const observationOf = (value: unknown, judging: Judging): Result<Observation, readonly Problem[]> => {
   const given = isJson(value) ? value : {}
   const kind = kindOf(given["kind"], judging.schema)
   switch (kind) {
     case "add": {
       const attributes = readAttributes(judging.schema, given["attributes"], "add")
-      const position = positionOf(given["position"], judging.basemaps)
+      const position = addPositionOf(given["position"], judging)
       if (attributes.ok && position.ok) return Ok({ kind, attributes: attributes.value, position: position.value })
       return Err([...(attributes.ok ? [] : attributes.error), ...failures([position])])
     }

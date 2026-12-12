@@ -85,9 +85,25 @@ describe("readEnvelope", () => {
     expect(read).toEqual({ ok: false, error: [{ field: "position", reason: "basemap" }] })
   })
 
+  test("takes a new thing with no position where the survey leaves it for later", () => {
+    const { position: _position, ...unplaced } = ADD
+    const read = readEnvelope(envelope(unplaced), { ...JUDGING, schema: { ...aedSchema, addPosition: "later" } })
+    expect(read.ok && read.value.submission.observation.kind === "add" ? read.value.submission.observation.position : "missing").toBeUndefined()
+  })
+
+  test("refuses a new thing's position where the survey leaves it for later", () => {
+    const read = readEnvelope(envelope(ADD), { ...JUDGING, schema: { ...aedSchema, addPosition: "later" } })
+    expect(read).toEqual({ ok: false, error: [{ field: "position", reason: "not-allowed" }] })
+  })
+
+  test("refuses a new thing with no position where the survey asks for it", () => {
+    const { position: _position, ...unplaced } = ADD
+    expect(readEnvelope(envelope(unplaced), JUDGING).ok).toBe(false)
+  })
+
   test("takes a GPS position without a basemap", () => {
     const read = readEnvelope(envelope({ ...ADD, position: { latitude: 34.7, longitude: 135.5, method: "gps", basemap: "anything" } }), JUDGING)
-    expect(read.ok && read.value.submission.observation.kind === "add" ? read.value.submission.observation.position.basemap : "missing").toBeUndefined()
+    expect(read.ok && read.value.submission.observation.kind === "add" ? read.value.submission.observation.position?.basemap : "missing").toBeUndefined()
   })
 
   test("needs both consents", () => {

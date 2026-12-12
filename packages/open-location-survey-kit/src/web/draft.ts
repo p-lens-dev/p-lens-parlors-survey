@@ -258,9 +258,9 @@ const changedFields = (schema: SurveySchema, draft: Draft, kind: "amend" | "corr
     (joinedPair(schema, field) ?? [field]).some((each) => JSON.stringify(listedOf(draft.subject, each)) !== JSON.stringify(draft.values[each.key])),
   )
 
-/** Whether a report cannot be sent until it is placed: a report of what the list has wrong is, at first, of the position, unless it changes something else. */
+/** Whether a report cannot be sent until it is placed: a new thing where its survey asks where it is; and a report of what the list has wrong is, at first, of the position, unless it changes something else. */
 export const needsPosition = (schema: SurveySchema, draft: Draft): boolean =>
-  draft.position === undefined && (draft.kind === "add" || draft.kind === "locate" || (draft.kind === "correct" && Object.keys(attributesOf(schema, draft, changedFields(schema, draft, "correct"))).length === 0))
+  draft.position === undefined && ((draft.kind === "add" && schema.addPosition !== "later") || draft.kind === "locate" || (draft.kind === "correct" && Object.keys(attributesOf(schema, draft, changedFields(schema, draft, "correct"))).length === 0))
 
 /** The other names a listed thing would go by: those the list has, then those a draft gives it and its own name there, where the thing does not go by them already. */
 const namesWith = (schema: SurveySchema, draft: Draft, subject: ListedSubject): string | undefined => {

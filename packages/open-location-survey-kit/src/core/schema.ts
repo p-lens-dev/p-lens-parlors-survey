@@ -214,6 +214,13 @@ export interface SurveySchema {
    * day already come.
    */
   readonly observedAhead?: number
+  /**
+   * Whether a report of a new thing says where it is: `asked`, as when left
+   * out; or `later`, for a survey whose new things wait for a person anyway,
+   * the position then told by a report of where it is once the thing is
+   * listed, which can be held against what the list knows of it.
+   */
+  readonly addPosition?: "asked" | "later"
 }
 
 type Json = Readonly<Record<string, unknown>>

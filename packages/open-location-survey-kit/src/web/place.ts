@@ -145,8 +145,8 @@ export const reportsOn = (subject: ListedSubject, schema: SurveySchema): readonl
   return [ofPosition, "amend" as const, "gone" as const].filter((kind) => schema.observations.includes(kind))
 }
 
-/** The reports that may give a position, each placed on the map. */
-const PLACED: readonly ObservationKind[] = ["add", "locate", "correct"]
+/** The reports that may give a position, each placed on the map: a new thing's only where its survey asks for it. */
+const placedIn = (schema: SurveySchema): readonly ObservationKind[] => (schema.addPosition === "later" ? ["locate", "correct"] : ["add", "locate", "correct"])
 
 const reportable = (kind: ObservationKind, id: string | undefined, subjects: ReadonlyMap<string, ListedSubject>, schema: SurveySchema): { readonly subject: ListedSubject | undefined } | undefined => {
   if (!schema.observations.includes(kind)) return undefined
@@ -177,7 +177,7 @@ export const showingOf = (place: Place, subjects: ReadonlyMap<string, ListedSubj
       return found === undefined ? undefined : { type: "report", kind: place.kind, subject: found.subject }
     }
     case "placing": {
-      const found = PLACED.includes(place.kind) ? reportable(place.kind, place.id, subjects, schema) : undefined
+      const found = placedIn(schema).includes(place.kind) ? reportable(place.kind, place.id, subjects, schema) : undefined
       return found === undefined ? undefined : { type: "placing", kind: place.kind, subject: found.subject }
     }
   }

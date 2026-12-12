@@ -56,7 +56,7 @@ export const subjectName = (observation: Observation, schema: SurveySchema): str
 const observationLines = (observation: Observation, schema: SurveySchema, words: Words): readonly Line[] => {
   switch (observation.kind) {
     case "add":
-      return [...attributeLines(observation.attributes, schema), [words.position, positionText(observation.position, words)]]
+      return [...attributeLines(observation.attributes, schema), ...(observation.position === undefined ? [] : [[words.position, positionText(observation.position, words)] as const])]
     case "locate":
       return [[words.subject, `${observation.subject.name}（${observation.subject.id}）`], [words.position, positionText(observation.position, words)]]
     case "correct":
