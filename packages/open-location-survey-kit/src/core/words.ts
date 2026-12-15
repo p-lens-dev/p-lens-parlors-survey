@@ -99,6 +99,10 @@ export interface Words {
     readonly toldDays: string
     /** There once switched, switching back to what is told. */
     readonly toldValues: string
+    /** In its place, on the panel of a thing with a position that nobody has told anything of yet. */
+    readonly toldNone: string
+    /** Beside that, leading to the report that tells it. */
+    readonly toldInvite: string
     /** On the way back to the page that sent the person, once their report is taken. */
     readonly returnToCaller: string
     readonly goneGuide: string
@@ -236,6 +240,8 @@ export const japanese: Words = {
     told: "提供済みの情報",
     toldDays: "提供日を表示",
     toldValues: "内容を表示",
+    toldNone: "まだ情報が集まっていません",
+    toldInvite: "知っていれば知らせる",
     returnToCaller: "もとのページに戻る",
     goneGuide: "なくなったこと（閉鎖の貼り紙、看板の撤去、別のものになっている など）を確かめたら知らせてください。",
     goneOnHint: "日がわからなければ空のままにしてください。",

@@ -6,7 +6,7 @@ import type { Told } from "../core/told"
 import type { SurveyConfig } from "./config"
 import { Button, type ButtonTone } from "./controls"
 import { reportsOn } from "./place"
-import { ToldTable } from "./ToldTable"
+import { ToldNone, ToldTable } from "./ToldTable"
 
 /** A link as the list gives it, only when it is a web address: the list is read from elsewhere, and a link is followed by whoever presses it. */
 const webAddressOf = (link: string | undefined): string | undefined => (link !== undefined && /^https?:\/\//i.test(link) ? link : undefined)
@@ -25,6 +25,13 @@ const toneOf = (kind: ObservationKind, subject: ListedSubject): ButtonTone => {
       return "secondary"
   }
 }
+
+/**
+ * The report that tells what the panel shows nothing of yet: only of a
+ * thing with a position, as one without asks first of all for where it is.
+ */
+const tellsWhatIsMissing = (config: SurveyConfig, subject: ListedSubject, told: Told | undefined): ObservationKind | undefined =>
+  config.told === undefined || told !== undefined || subject.position === undefined ? undefined : config.told.kinds.find((kind) => reportsOn(subject, config.schema).includes(kind))
 
 /** A listed thing, and what can be told about it. */
 export const SubjectPanel = (props: {
@@ -62,6 +69,7 @@ export const SubjectPanel = (props: {
         </Show>
       </div>
       <Show when={props.told}>{(told) => <ToldTable words={words} told={told()} />}</Show>
+      <Show when={tellsWhatIsMissing(props.config, props.subject, props.told)}>{(kind) => <ToldNone words={words} onTell={() => props.onReport(kind())} />}</Show>
       <Show when={props.onShowMap}>
         {(showMap) => (
           <Button tone="outline" onClick={() => showMap()()}>

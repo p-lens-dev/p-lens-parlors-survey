@@ -10,6 +10,20 @@ import type { Words } from "../core/words"
  * right turns the cells to those days and back, the rows and their heads
  * left as they are.
  */
+/**
+ * Where nothing is told of a thing yet: the same heading, saying so, and a
+ * way to tell it right there, for whoever sees the gap and knows.
+ */
+export const ToldNone = (props: { readonly words: Words; readonly onTell: () => void }): JSX.Element => (
+  <section class="flex flex-col gap-1.5 rounded-md bg-surface-3 px-3 py-2" aria-label={props.words.ui.told}>
+    <h3 class="text-xs font-semibold text-text-secondary">{props.words.ui.told}</h3>
+    <p class="text-sm text-text-primary">{props.words.ui.toldNone}</p>
+    <button type="button" class="self-start text-sm text-accent underline underline-offset-2" onClick={() => props.onTell()}>
+      {props.words.ui.toldInvite}
+    </button>
+  </section>
+)
+
 export const ToldTable = (props: { readonly words: Words; readonly told: Told }): JSX.Element => {
   const [showing, setShowing] = createSignal<"values" | "days">("values")
   const rows = (): readonly (readonly string[])[] => (showing() === "days" ? (props.told.days ?? props.told.rows) : props.told.rows)
