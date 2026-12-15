@@ -159,6 +159,13 @@ export interface Field {
    * there, and `amend` leaves it as it is.
    */
   readonly askedInCorrection?: string
+  /**
+   * Whether a report of a new thing asks for it, or leaves it to a report
+   * once the thing is listed, to keep that form short. Left out, it is
+   * asked. The server still reads one sent with a new thing, from a page
+   * opened before the survey left it for later.
+   */
+  readonly whenNew?: "asked" | "later"
 }
 
 /** Why something a person sent cannot be taken. `field` is a field's key or a part of the submission. */
@@ -316,6 +323,9 @@ const valueOf = (field: Field, sent: unknown): Result<AttributeValue, Problem> =
  */
 export const correctableFields = (schema: SurveySchema, kind: "amend" | "correct"): readonly Field[] =>
   schema.fields.filter((field) => field.amendable && kind === (field.askedInCorrection !== undefined && schema.observations.includes("correct") ? "correct" : "amend"))
+
+/** The fields the form of a new thing asks for. */
+export const addedFields = (schema: SurveySchema): readonly Field[] => schema.fields.filter((field) => field.whenNew !== "later")
 
 /** The fields read from a report. An `amend` may still name every field open to correction: a page opened before a survey took `correct` sends them there. */
 const fieldsRead = (schema: SurveySchema, kind: "add" | "amend" | "correct"): readonly Field[] => {

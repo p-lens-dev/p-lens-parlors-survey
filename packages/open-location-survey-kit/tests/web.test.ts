@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 
 import type { ListedSubject } from "../src/core/listed"
 import { readEnvelope } from "../src/core/observation"
-import { columnAsked, columnLabel, columnPlaceholder, columnUnit, readAttributes, tuckAdd, type Column, type Field } from "../src/core/schema"
+import { addedFields, columnAsked, columnLabel, columnPlaceholder, columnUnit, readAttributes, tuckAdd, type Column, type Field } from "../src/core/schema"
 import { contributorFor } from "../src/web/contributor"
 import { dayAfter, draftFor, envelopeOf, listedValue, localDay, namedDraft, needsPosition, newRow, readingFor, readingWritten, restOf, rowAfter, rowSettled, saysSomething, tuckOut, turnedTo, typedColumns, withoutTuck, withTuck, type Draft } from "../src/web/draft"
 import { copyrightIn, repositoryPage } from "../src/vite/credits"
@@ -13,7 +13,7 @@ import { keptStands } from "../src/web/list"
 import { narrowOffered, valuesOfJsonl } from "../src/web/offered"
 import { addressOf, findOf, nameOf, paneOf, parentOf, placeOf, reportsOn, showingOf, stepUnder, type Place } from "../src/web/place"
 import { comparable, searchSubjects } from "../src/web/search"
-import { aedSchema, CONTRIBUTOR, correctedSchema, JUDGING } from "./fixtures"
+import { ADD, aedSchema, CONTRIBUTOR, correctedSchema, envelope, JUDGING } from "./fixtures"
 
 const subject = (id: string, name: string, attributes: Record<string, string | readonly string[]> = {}, position?: { latitude: number; longitude: number }): ListedSubject => ({
   id,
@@ -33,6 +33,26 @@ describe("searchSubjects", () => {
 
   test("sets widths, case, spaces and marks aside", () => {
     expect(comparable("Ｄ’ステーション 梅田")).toBe(comparable("d'すてしょん梅田"))
+  })
+})
+
+describe("a field left for later in a new thing", () => {
+  const laterSchema = { ...aedSchema, addPosition: "later" as const, fields: aedSchema.fields.map((field) => (field.key === "floor" ? { ...field, whenNew: "later" as const } : field)) }
+
+  test("is not asked for, held or sent in the report of a new thing", () => {
+    expect(addedFields(laterSchema).map((field) => field.key)).not.toContain("floor")
+    const draft = { ...draftFor(laterSchema, "add", undefined, "2026-10-04"), cc0: true, notCopied: true }
+    expect(Object.keys(draft.values)).not.toContain("floor")
+    const typed = { ...draft, values: { ...draft.values, name: "梅田駅 中央改札", access: "24時間", floor: "3" } }
+    const read = readEnvelope(envelopeOf(laterSchema, typed, CONTRIBUTOR, undefined), { ...JUDGING, schema: laterSchema })
+    expect(read.ok ? read.value.submission.observation : read.error).toMatchObject({ kind: "add", attributes: { name: "梅田駅 中央改札", access: "24時間" } })
+    expect(read.ok && read.value.submission.observation.kind === "add" ? read.value.submission.observation.attributes["floor"] : "refused").toBeUndefined()
+  })
+
+  test("is still read from a new thing a page opened before sends, and asked for once the thing is listed", () => {
+    const read = readEnvelope(envelope({ ...ADD, position: undefined, attributes: { ...ADD.attributes, floor: 3 } }), { ...JUDGING, schema: laterSchema })
+    expect(read.ok ? read.value.submission.observation : read.error).toMatchObject({ kind: "add", attributes: { floor: 3 } })
+    expect(Object.keys(draftFor(laterSchema, "amend", subject("node/1", "梅田駅", { floor: "2" }), "2026-10-04").values)).toContain("floor")
   })
 })
 

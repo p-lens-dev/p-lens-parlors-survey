@@ -1,7 +1,7 @@
 import type { ListedSubject } from "../core/listed"
 import type { Position, Source } from "../core/observation"
 import { namesOf } from "../core/namesake"
-import { correctableFields, kanaOf, type AttributeValue, type Column, type Field, type ObservationKind, type Row, type SurveySchema } from "../core/schema"
+import { addedFields, correctableFields, kanaOf, type AttributeValue, type Column, type Field, type ObservationKind, type Row, type SurveySchema } from "../core/schema"
 
 /** A row of a table as the form holds it: what was typed in each cell, by its column. A cell put away is not in it; one asked for is, blank until it is typed in. */
 export type RowDraft = Readonly<Record<string, string>>
@@ -166,12 +166,12 @@ export const listedValue = (draft: Draft, field: Field): DraftValue | undefined 
 /** Whether a report begins from what the list says, to be changed. */
 const startsFromList = (kind: ObservationKind): boolean => kind === "amend" || kind === "correct"
 
-/** A report to start from: a correction begins from what the list says. */
+/** A report to start from: a correction begins from what the list says, and a new thing holds only the fields its form asks for. */
 export const draftFor = (schema: SurveySchema, kind: ObservationKind, subject: ListedSubject | undefined, today: string): Draft => ({
   kind,
   subject,
   values: Object.fromEntries(
-    schema.fields.map((field) => [field.key, (startsFromList(kind) ? listedOf(subject, field) : undefined) ?? emptyValue(field)] as const),
+    (kind === "add" ? addedFields(schema) : schema.fields).map((field) => [field.key, (startsFromList(kind) ? listedOf(subject, field) : undefined) ?? emptyValue(field)] as const),
   ),
   position: undefined,
   source: { kind: "on-site" },
@@ -313,7 +313,7 @@ const subjectRef = (draft: Draft) => ({ id: draft.subject?.id ?? "", name: draft
 const observationOf = (schema: SurveySchema, draft: Draft): unknown => {
   switch (draft.kind) {
     case "add":
-      return { kind: "add", attributes: attributesOf(schema, draft, schema.fields), position: draft.position }
+      return { kind: "add", attributes: attributesOf(schema, draft, addedFields(schema)), position: draft.position }
     case "locate":
       return { kind: "locate", subject: subjectRef(draft), position: draft.position }
     case "correct":

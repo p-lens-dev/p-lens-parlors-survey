@@ -4,7 +4,7 @@ import type { ListedSubject } from "../core/listed"
 import type { Told } from "../core/told"
 import type { Source } from "../core/observation"
 import { problemText } from "../core/problem-text"
-import { columnAsked, columnPlaceholder, columnUnit, kindUnit, tuckAdd, type Column, type Field, type ObservationKind, type Problem } from "../core/schema"
+import { addedFields, columnAsked, columnPlaceholder, columnUnit, kindUnit, tuckAdd, type Column, type Field, type ObservationKind, type Problem } from "../core/schema"
 import type { SurveyConfig } from "./config"
 import { Button, Check, CloseButton, FieldBox, FieldGroup, inputClass, TextInput } from "./controls"
 import { OfferedInput } from "./OfferedInput"
@@ -367,7 +367,7 @@ const TableWithBeside = (props: {
 const fieldsOf = (config: SurveyConfig, kind: ObservationKind, reach: Draft["reach"]): readonly Field[] => {
   switch (kind) {
     case "add":
-      return config.schema.fields
+      return addedFields(config.schema)
     case "amend":
     case "correct":
       return fieldsCorrected(config.schema, kind, reach)

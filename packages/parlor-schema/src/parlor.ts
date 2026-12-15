@@ -307,6 +307,7 @@ const TIERS: Field = {
   },
   required: false,
   amendable: true,
+  whenNew: "later",
 }
 
 /**
@@ -374,6 +375,7 @@ export const PRIZES: Field = {
   },
   required: false,
   amendable: true,
+  whenNew: "later",
   joins: {
     field: "tiers",
     by: "corner",
@@ -392,7 +394,8 @@ export const PRIZES: Field = {
  * what the broker paid them for it — and the two are published apart: what
  * the parlor takes with the parlor, and the yen in p-lens-brokers, as a
  * thing a player saw happen on a day, never as a rate and never with the
- * parlor.
+ * parlor. A new parlor is asked for its name and address alone: its
+ * corners and prizes are told once it is listed, from its panel.
  */
 export const parlorSchema: SurveySchema = {
   id: "parlor",
