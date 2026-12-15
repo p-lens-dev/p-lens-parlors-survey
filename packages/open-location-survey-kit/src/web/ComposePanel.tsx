@@ -12,6 +12,7 @@ import type { Offers } from "./offered"
 import { createDebounced } from "./debounce"
 import { asksNames, dayAfter, blankValue, fieldsCorrected, listedValue, needsPosition, newRow, readingFor, readingWritten, restOf, rowAfter, rowSettled, saysSomething, tuckOut, typedColumns, withoutTuck, withTuck, type Draft, type DraftValue, type RowDraft } from "./draft"
 import { loadReader } from "./reading"
+import { ToldTable } from "./ToldTable"
 import { Turnstile } from "./Turnstile"
 
 /** Where a report being written stands: being edited, on its way, held while the person says whether it is of a listed thing, or refused with what to fix. */
@@ -483,9 +484,11 @@ const AskedGroup = (props: {
 /**
  * Each reading the form reads from another field, written in once that
  * field's text has stood still (`readingWritten`), and left alone where the
- * text has changed again by the time the reader is ready. The reader is loaded the
- * first time there is a text to read; a survey with no model, or one that
- * cannot be loaded, leaves the readings to be typed.
+ * text has changed again by the time the reader is ready. A text the form
+ * opens with is read at once, unless it is as the list has it, so a name an
+ * address gave a new thing has its reading before anything is typed. The
+ * reader is loaded the first time there is a text to read; a survey with no
+ * model, or one that cannot be loaded, leaves the readings to be typed.
  */
 const createReadings = (config: SurveyConfig, draft: () => Draft, setValue: (key: string, value: DraftValue) => void): void => {
   const model = config.readingModel
@@ -501,8 +504,8 @@ const createReadings = (config: SurveyConfig, draft: () => Draft, setValue: (key
     createEffect(
       on(
         settled,
-        (text) => {
-          if (text.trim() === "") return
+        (text, before) => {
+          if (text.trim() === "" || (before === undefined && text === listedOf(from))) return
           void loadReader(model).then((reader) => {
             if (!reader.ok) return console.warn(reader.error)
             if (textOf(from) !== text) return
@@ -513,7 +516,6 @@ const createReadings = (config: SurveyConfig, draft: () => Draft, setValue: (key
             setValue(field.key, written)
           })
         },
-        { defer: true },
       ),
     )
   })
@@ -601,51 +603,6 @@ const AlikeAsked = (props: {
 }
 
 /**
- * What others have already told of the thing, laid out whole above the
- * form, so the person sees it before typing; where the survey knows the day
- * each was told, a small switch at its top right turns the cells to those
- * days and back, the rows and their heads left as they are.
- */
-const ToldTable = (props: { readonly words: { readonly title: string; readonly days: string; readonly values: string }; readonly told: Told }): JSX.Element => {
-  const [showing, setShowing] = createSignal<"values" | "days">("values")
-  const rows = (): readonly (readonly string[])[] => (showing() === "days" ? (props.told.days ?? props.told.rows) : props.told.rows)
-  return (
-  <section class="flex flex-col gap-1.5 rounded-md bg-surface-3 px-3 py-2" aria-label={props.words.title}>
-    <div class="flex items-baseline justify-between gap-2">
-      <h3 class="text-xs font-semibold text-text-secondary">{props.words.title}</h3>
-      <Show when={props.told.days !== undefined}>
-        <button
-          type="button"
-          class="shrink-0 text-xs text-text-muted underline underline-offset-2 hover:text-text-primary"
-          aria-pressed={showing() === "days"}
-          onClick={() => setShowing((was) => (was === "days" ? "values" : "days"))}
-        >
-          {showing() === "days" ? props.words.values : props.words.days}
-        </button>
-      </Show>
-    </div>
-    <table class="w-full text-sm text-text-primary">
-      <thead>
-        <tr>
-          <For each={props.told.columns}>{(column) => <th class="py-0.5 pr-3 text-left text-xs font-normal text-text-muted">{column}</th>}</For>
-        </tr>
-      </thead>
-      <tbody>
-        <For each={rows()}>
-          {(row) => (
-            <tr>
-              <For each={row}>{(cell) => <td class="py-0.5 pr-3 tabular-nums">{cell}</td>}</For>
-            </tr>
-          )}
-        </For>
-      </tbody>
-    </table>
-    <Show when={props.told.note}>{(note) => <p class="text-xs text-text-muted">{note()}</p>}</Show>
-  </section>
-  )
-}
-
-/**
  * The form a report is written in, whatever it reports: the fields its kind
  * needs, a position when it places something, how it was learned, the day,
  * and the two consents. Until it has the position it needs, what sends it
@@ -694,7 +651,7 @@ export const ComposePanel = (props: {
         </For>
       </div>
 
-      <Show when={props.told}>{(told) => <ToldTable words={{ title: words.ui.told, days: words.ui.toldDays, values: words.ui.toldValues }} told={told()} />}</Show>
+      <Show when={props.told}>{(told) => <ToldTable words={words} told={told()} />}</Show>
 
       <Show when={props.draft.kind === "locate" || props.draft.kind === "correct"}>
         <PositionRow config={props.config} draft={props.draft} onPlace={props.onPlace} />

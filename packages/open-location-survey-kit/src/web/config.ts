@@ -69,7 +69,7 @@ export interface SurveyConfig {
   readonly approximate: ApproximateSource | undefined
   /** Where the text fields that offer what others have already given read it from, by field key. */
   readonly offered: Readonly<Record<string, OfferedSource>>
-  /** What others have already told of a thing, shown at the top of the reports that tell more of it; none shows nothing. */
+  /** What others have already told of a thing, shown on its panel and at the top of the reports that tell more of it; none shows nothing. */
   readonly told: ToldSource | undefined
   readonly basemap: Basemap
   /** Where the map opens. */

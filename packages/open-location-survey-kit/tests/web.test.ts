@@ -4,14 +4,14 @@ import type { ListedSubject } from "../src/core/listed"
 import { readEnvelope } from "../src/core/observation"
 import { columnAsked, columnLabel, columnPlaceholder, columnUnit, readAttributes, tuckAdd, type Column, type Field } from "../src/core/schema"
 import { contributorFor } from "../src/web/contributor"
-import { dayAfter, draftFor, envelopeOf, listedValue, localDay, needsPosition, newRow, readingFor, readingWritten, restOf, rowAfter, rowSettled, saysSomething, tuckOut, turnedTo, typedColumns, withoutTuck, withTuck, type Draft } from "../src/web/draft"
+import { dayAfter, draftFor, envelopeOf, listedValue, localDay, namedDraft, needsPosition, newRow, readingFor, readingWritten, restOf, rowAfter, rowSettled, saysSomething, tuckOut, turnedTo, typedColumns, withoutTuck, withTuck, type Draft } from "../src/web/draft"
 import { copyrightIn, repositoryPage } from "../src/vite/credits"
 import { clampSize } from "../src/web/frame/resize"
 import { blocksOfMarkdown } from "../src/web/markdown"
 import { answeredAddress, callerAddress, returnAddressOf } from "../src/web/caller"
 import { keptStands } from "../src/web/list"
 import { narrowOffered, valuesOfJsonl } from "../src/web/offered"
-import { addressOf, findOf, paneOf, parentOf, placeOf, reportsOn, showingOf, stepUnder, type Place } from "../src/web/place"
+import { addressOf, findOf, nameOf, paneOf, parentOf, placeOf, reportsOn, showingOf, stepUnder, type Place } from "../src/web/place"
 import { comparable, searchSubjects } from "../src/web/search"
 import { aedSchema, CONTRIBUTOR, correctedSchema, JUDGING } from "./fixtures"
 
@@ -501,6 +501,24 @@ describe("what an address asks the list to be searched for", () => {
     expect(findOf("?find=%E3%82%AC%E3%82%A4%E3%82%A2%20%E9%9B%A3%E6%B3%A2%E5%BA%97&return=https%3A%2F%2Fapp.test%2F")).toBe("ガイア 難波店")
     expect(findOf("?find=%20%20")).toBe("")
     expect(findOf("")).toBe("")
+  })
+})
+
+describe("what an address names a new thing", () => {
+  test("is what `name` gives, only where the address opens a report of a new thing", () => {
+    const search = "?kind=add&name=%20%E3%82%AC%E3%82%A4%E3%82%A2%20%E9%9B%A3%E6%B3%A2%E5%BA%97%20&return=https%3A%2F%2Fapp.test%2F"
+    expect(nameOf(placeOf("/report", search), search)).toBe("ガイア 難波店")
+    expect(nameOf(placeOf("/report", "?kind=add&name=%20%20"), "?kind=add&name=%20%20")).toBeUndefined()
+    expect(nameOf(placeOf("/report", "?kind=add"), "?kind=add")).toBeUndefined()
+    expect(nameOf(placeOf("/report", "?kind=amend&id=a1&name=x"), "?kind=amend&id=a1&name=x")).toBeUndefined()
+    expect(nameOf(placeOf("/subject", "?id=a1&name=x"), "?id=a1&name=x")).toBeUndefined()
+  })
+
+  test("goes into the name field of the draft, and nothing else changes", () => {
+    const draft = draftFor(aedSchema, "add", undefined, "2026-12-15")
+    const named = namedDraft(draft, aedSchema.nameField, "駅前AED")
+    expect(named.values[aedSchema.nameField]).toBe("駅前AED")
+    expect({ ...named, values: { ...named.values, [aedSchema.nameField]: draft.values[aedSchema.nameField] } }).toEqual(draft)
   })
 })
 

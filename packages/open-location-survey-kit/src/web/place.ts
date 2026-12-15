@@ -90,6 +90,17 @@ export const placeOf = (pathname: string, search: string): Place => {
  */
 export const findOf = (search: string): string => new URLSearchParams(search).get("find")?.trim() ?? ""
 
+/**
+ * The name an address gives a new thing as the page opens: an app that
+ * sends a person to report one it lacks names what they typed there in
+ * `?name=`, so the form opens with it. Read only where the address opens a
+ * report of a new thing; the survey's own addresses carry none.
+ */
+export const nameOf = (place: Place, search: string): string | undefined => {
+  const name = new URLSearchParams(search).get("name")?.trim() ?? ""
+  return place.type === "report" && place.kind === "add" && name !== "" ? name : undefined
+}
+
 export const samePlace = (left: Place, right: Place): boolean => addressOf(left) === addressOf(right)
 
 /** Where going back leads when there is no history to go back through, as when a link was opened. */

@@ -11,7 +11,7 @@ import { ComposePanel, type Sending } from "./ComposePanel"
 import type { SurveyConfig } from "./config"
 import { BackIcon, HelpIcon, PanelIcon } from "./controls"
 import { contributorFor } from "./contributor"
-import { draftFor, envelopeOf, localDay, needsPosition, restOf, saysSomething, turnedTo, type Draft } from "./draft"
+import { draftFor, envelopeOf, localDay, namedDraft, needsPosition, restOf, saysSomething, turnedTo, type Draft } from "./draft"
 import { readSurveyList, type ListError, type SurveyList } from "./list"
 import { readOffers, type Offers } from "./offered"
 import type { Told } from "../core/told"
@@ -22,7 +22,7 @@ import { createArrangement } from "./frame/arrangement"
 import { SurveyFrame } from "./frame/SurveyFrame"
 import { TitleBar } from "./frame/TitleBar"
 import { createNavigation, type Navigation } from "./navigation"
-import { findOf, paneOf, showingOf, type Place, type Showing } from "./place"
+import { findOf, nameOf, paneOf, showingOf, type Place, type Showing } from "./place"
 import { PlacingPanel, type Decision } from "./PlacingPanel"
 import { sendReport, type SendError } from "./send"
 import { SubjectPanel } from "./SubjectPanel"
@@ -110,10 +110,11 @@ const listErrorText = (error: ListError, words: Words): string => (error.type ==
  * A new thing is reported from the map, so starting one from the list goes by
  * way of it: back from the form is the map, and back again the list.
  */
-const Survey = (props: { readonly config: SurveyConfig; readonly list: SurveyList; readonly offers: Offers; readonly told: ReadonlyMap<string, Told>; readonly navigation: Navigation; readonly find: string }): JSX.Element => {
+const Survey = (props: { readonly config: SurveyConfig; readonly list: SurveyList; readonly offers: Offers; readonly told: ReadonlyMap<string, Told>; readonly navigation: Navigation; readonly find: string; readonly name: string | undefined }): JSX.Element => {
   const { config, navigation } = props
   const arrangement = createArrangement(NARROW_BELOW)
-  const [work, setWork] = createSignal<Work | undefined>()
+  const today = localDay(new Date())
+  const [work, setWork] = createSignal<Work | undefined>(props.name === undefined ? undefined : { draft: namedDraft(draftFor(config.schema, "add", undefined, today), config.schema.nameField, props.name), sending: { type: "editing" } })
   const [rest, setRest] = createSignal<Rest | undefined>()
   const [met, setMet] = createSignal<readonly ListedSubject[]>([])
   const [focus, setFocus] = createSignal<Focus | undefined>()
@@ -123,7 +124,6 @@ const Survey = (props: { readonly config: SurveyConfig; readonly list: SurveyLis
   const [turnstile, setTurnstile] = createSignal<string | undefined>()
   const [query, setQuery] = createSignal(props.find)
   const held: { center: MapPoint; gps: MapPoint | undefined; view: View } = { center: { latitude: config.start.latitude, longitude: config.start.longitude }, gps: undefined, view: { by: "person" } }
-  const today = localDay(new Date())
   const toldOf = (draft: Draft): Told | undefined => (draft.subject === undefined || !(config.told?.kinds ?? []).includes(draft.kind) ? undefined : props.told.get(draft.subject.id))
   const subjects = createMemo(() => new Map([...props.list.placed, ...props.list.unplaced, ...met()].map((subject) => [subject.id, subject] as const)))
   const drawn = createMemo(() => [...props.list.placed, ...props.list.unplaced.filter((subject) => subject.approximate !== undefined)])
@@ -354,6 +354,7 @@ const Survey = (props: { readonly config: SurveyConfig; readonly list: SurveyLis
                 <SubjectPanel
                   config={config}
                   subject={current().subject}
+                  told={props.told.get(current().subject.id)}
                   onReport={(kind) => report(kind, current().subject)}
                   onShowMap={!wide() && (current().subject.position ?? current().subject.approximate) !== undefined ? () => navigation.go({ type: "map" }) : undefined}
                 />
@@ -421,6 +422,7 @@ export const SurveyApp = (props: { readonly config: SurveyConfig }): JSX.Element
   if (props.config.callers !== undefined) rememberCaller(window.location.search, props.config.callers)
   const find = findOf(window.location.search)
   const navigation = createNavigation()
+  const name = nameOf(navigation.place(), window.location.search)
   const [list] = createResource(() => readSurveyList(props.config.listBase, props.config.listFiles, props.config.schema, props.config.approximate))
   const [offers] = createResource(() => readOffers(props.config.offered))
   const [told] = createResource(() => readTold(props.config.told, localDay(new Date())))
@@ -435,7 +437,7 @@ export const SurveyApp = (props: { readonly config: SurveyConfig }): JSX.Element
   return (
     <>
       <Switch fallback={<p class="p-6 text-sm text-text-secondary">{props.config.words.ui.listLoading}</p>}>
-        <Match when={loaded()}>{(value) => <Survey config={props.config} list={value()} offers={offers() ?? {}} told={told() ?? new Map()} navigation={navigation} find={find} />}</Match>
+        <Match when={loaded()}>{(value) => <Survey config={props.config} list={value()} offers={offers() ?? {}} told={told() ?? new Map()} navigation={navigation} find={find} name={name} />}</Match>
         <Match when={failed()}>{(error) => <p class="p-6 text-sm text-negative">{listErrorText(error(), props.config.words)}</p>}</Match>
       </Switch>
       <Switch>

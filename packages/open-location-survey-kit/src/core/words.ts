@@ -93,7 +93,7 @@ export interface Words {
     readonly alike: string
     readonly alikeYes: string
     readonly alikeNo: string
-    /** Over what others have already told of a thing, at the top of a report that tells more of it. */
+    /** Over what others have already told of a thing, on its panel and at the top of a report that tells more of it. */
     readonly told: string
     /** At its top right, switching what is told to the day each was told. */
     readonly toldDays: string

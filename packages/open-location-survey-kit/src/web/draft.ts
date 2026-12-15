@@ -184,6 +184,9 @@ export const draftFor = (schema: SurveySchema, kind: ObservationKind, subject: L
   apartFrom: [],
 })
 
+/** A draft with its name given, as an address that opens the form can give it. */
+export const namedDraft = (draft: Draft, nameField: string, name: string): Draft => ({ ...draft, values: { ...draft.values, [nameField]: name } })
+
 /** A form value as the field's kind sends it; blank text sends nothing, but in a field put away that was asked for, where it is sent for the server to refuse. */
 const sentValue = (field: Field, value: DraftValue | undefined): unknown => {
   if (value === undefined) return undefined
