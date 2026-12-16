@@ -31,6 +31,19 @@ describe("searchSubjects", () => {
     expect(searchSubjects(subjects, aedSchema, " ")).toEqual([])
   })
 
+  test("narrows by every word, split on half- or full-width spaces, each in any field", () => {
+    const more = [...subjects, subject("4", "梅田市役所", { reading: "うめだしやくしょ", access: "24時間" }), subject("5", "梅田図書館", { access: "営業時間内" })]
+    expect(searchSubjects(more, aedSchema, "梅田 24時間").map((found) => found.id)).toEqual(["4"])
+    expect(searchSubjects(more, aedSchema, "ｳﾒﾀﾞ　しやくしょ").map((found) => found.id)).toEqual(["4"])
+    expect(searchSubjects(more, aedSchema, "梅田 ろびー")).toEqual([])
+  })
+
+  test("takes a name typed with its own space whole, ahead of words found apart", () => {
+    const more = [...subjects, subject("4", "中央 梅田", { tags: ["改札"] })]
+    expect(searchSubjects(more, aedSchema, "梅田駅 中央").map((found) => found.id)).toEqual(["1"])
+    expect(searchSubjects(more, aedSchema, "中央 改札").map((found) => found.id)).toEqual(["1", "4"])
+  })
+
   test("sets widths, case, spaces and marks aside", () => {
     expect(comparable("Ｄ’ステーション 梅田")).toBe(comparable("d'すてしょん梅田"))
   })
